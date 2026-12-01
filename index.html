@@ -1,0 +1,476 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>轉盤抽籤</title>
+<style>
+:root{
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+  color-scheme:light;
+  --display:"PingFang TC","Microsoft JhengHei","Noto Sans TC","Noto Sans CJK TC",sans-serif;
+  --bg:#ECEFF1; --surface:#FFFFFF; --surface-2:#F5F7F8; --line:#D5DBDF;
+  --ink:#2B3036; --ink-soft:#6A737C; --accent:#3E5C66; --accent-ink:#FFFFFF;
+  --danger:#A55B5B; --pointer:#2B3036; --shadow:0 1px 2px rgba(30,40,50,.08),0 6px 20px rgba(30,40,50,.06);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    color-scheme:dark;
+    --bg:#1B1E22; --surface:#252A30; --surface-2:#2D333A; --line:#3B424A;
+    --ink:#E9E7E4; --ink-soft:#A3ABB3; --accent:#8FB3BE; --accent-ink:#14181C;
+    --danger:#D69494; --pointer:#E9E7E4; --shadow:0 1px 2px rgba(0,0,0,.3);
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#1B1E22; --surface:#252A30; --surface-2:#2D333A; --line:#3B424A;
+  --ink:#E9E7E4; --ink-soft:#A3ABB3; --accent:#8FB3BE; --accent-ink:#14181C;
+  --danger:#D69494; --pointer:#E9E7E4; --shadow:0 1px 2px rgba(0,0,0,.3);
+}
+*,*::before,*::after{box-sizing:inherit}
+[hidden]{display:none!important}
+html{height:100%;scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;min-height:100%;background:var(--bg);color:var(--ink);
+  font-family:"PingFang TC","Microsoft JhengHei","Noto Sans TC","Noto Sans CJK TC",sans-serif;font-size:16px;line-height:1.55}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+
+.wrap{max-width:1080px;margin:0 auto;padding:20px 16px 40px}
+header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin-bottom:18px}
+h1{font-family:var(--display);font-weight:700;font-size:30px;margin:0;letter-spacing:.04em}
+.tabs{display:inline-flex;background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:4px}
+.tabs button{border:0;background:transparent;padding:8px 18px;border-radius:999px;font-weight:500;color:var(--ink-soft)}
+.tabs button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink)}
+
+.grid{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:20px;align-items:start}
+@media (max-width:820px){.grid{grid-template-columns:1fr}}
+
+.stage{background:var(--surface);border-radius:20px;box-shadow:var(--shadow);padding:22px;display:flex;flex-direction:column;align-items:center;gap:16px}
+.wheel-box{position:relative;width:min(100%,440px);aspect-ratio:1}
+#wheel{width:100%;height:100%;display:block}
+.pointer{position:absolute;left:50%;top:-6px;transform:translateX(-50%);width:0;height:0;
+  border-left:15px solid transparent;border-right:15px solid transparent;border-top:28px solid var(--pointer);
+  filter:drop-shadow(0 2px 2px rgba(0,0,0,.25));z-index:2}
+.hub{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:17%;height:17%;border-radius:50%;
+  background:var(--surface);border:3px solid var(--line);display:grid;place-items:center;
+  font-family:var(--display);font-size:clamp(14px,3.6vw,18px);color:var(--ink-soft);z-index:2}
+
+/* 籤筒 */
+.lots-box{width:min(100%,440px);aspect-ratio:1;display:grid;place-items:center;position:relative}
+.tube{position:relative;width:46%;height:62%;margin-top:22%}
+.tube .body{position:absolute;top:0;right:0;bottom:0;left:0;border-radius:14px 14px 22px 22px;background:#9A8C7C;
+  box-shadow:inset 0 -14px 0 rgba(0,0,0,.12), inset 10px 0 0 rgba(255,255,255,.12);z-index:2}
+.tube .body::after{content:"籤";position:absolute;top:0;right:0;bottom:0;left:0;display:grid;place-items:center;
+  font-family:var(--display);font-weight:700;font-size:clamp(34px,9vw,54px);color:rgba(255,255,255,.85)}
+.stick{position:absolute;bottom:55%;width:9%;height:70%;border-radius:4px 4px 2px 2px;background:#D9C7A7;
+  border:1px solid rgba(0,0,0,.12);transform-origin:50% 100%;z-index:1}
+.stick::before{content:"";position:absolute;top:0;left:0;right:0;height:16%;border-radius:4px 4px 0 0;background:#B86B6E}
+.tube.shake{animation:shake .14s linear infinite}
+@keyframes shake{0%{transform:rotate(-7deg)}50%{transform:rotate(7deg)}100%{transform:rotate(-7deg)}}
+.drawn{position:absolute;left:50%;top:6%;transform:translateX(-50%) translateY(40px);opacity:0;
+  background:#F1E6D2;color:#3A3128;border:1px solid #CDBB9C;border-radius:8px;padding:18px 12px;
+  display:flex;flex-direction:row-reverse;align-items:flex-start;justify-content:center;gap:.35em;min-width:2.6em;
+  font-family:var(--display);font-weight:700;font-size:clamp(20px,5vw,28px);line-height:1.15;
+  min-height:46%;overflow:hidden;box-shadow:0 8px 20px rgba(0,0,0,.18);z-index:3;
+  transition:transform .5s cubic-bezier(.2,.9,.3,1.2),opacity .3s}
+.drawn.show{transform:translateX(-50%) translateY(0);opacity:1}
+.drawn .col{display:flex;flex-direction:column;align-items:center;gap:2px}
+
+.go{border:0;background:var(--accent);color:var(--accent-ink);font-family:var(--display);font-weight:700;font-size:22px;
+  padding:12px 44px;border-radius:999px;letter-spacing:.1em;box-shadow:0 3px 0 rgba(0,0,0,.18)}
+.go:active{transform:translateY(2px);box-shadow:0 1px 0 rgba(0,0,0,.18)}
+.go:disabled{opacity:.5;cursor:not-allowed}
+.result{min-height:64px;text-align:center}
+.result .name{font-family:var(--display);font-weight:700;font-size:30px;line-height:1.3}
+.result .meta{color:var(--ink-soft);font-size:14px}
+.result.pop .name{animation:pop .45s ease-out}
+@keyframes pop{0%{transform:scale(.7);opacity:0}70%{transform:scale(1.08)}100%{transform:scale(1);opacity:1}}
+.opts{display:flex;align-items:center;gap:8px;color:var(--ink-soft);font-size:15px}
+.opts input{width:18px;height:18px;accent-color:var(--accent)}
+
+.panel{background:var(--surface);border-radius:20px;box-shadow:var(--shadow);padding:20px}
+.panel h2{font-size:18px;margin:0 0 4px;font-weight:700}
+.hint{color:var(--ink-soft);font-size:14px;margin:0 0 14px}
+.list{display:flex;flex-direction:column;gap:8px;margin:0;padding:0;list-style:none}
+.row{display:grid;grid-template-columns:22px minmax(0,1fr) 74px 54px 34px;gap:8px;align-items:center;
+  background:var(--surface-2);border-radius:12px;padding:8px 10px;position:relative;overflow:hidden}
+.row .bar{position:absolute;left:0;bottom:0;height:3px;border-radius:0 3px 3px 0;transition:width .25s}
+.row.out{opacity:.5}
+.dot{width:18px;height:18px;border-radius:50%;border:2px solid rgba(0,0,0,.08);padding:0}
+.row input[type=text]{border:1px solid transparent;background:transparent;border-radius:8px;padding:6px 8px;min-width:0}
+.row input[type=text]:hover,.row input[type=text]:focus{border-color:var(--line);background:var(--surface)}
+.row input[type=number]{width:100%;border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:6px 6px;text-align:right}
+.pct{text-align:right;font-variant-numeric:tabular-nums;font-size:14px;color:var(--ink-soft)}
+.icon{border:0;background:transparent;width:34px;height:34px;border-radius:8px;color:var(--ink-soft);font-size:18px;line-height:1}
+.icon:hover{background:var(--surface);color:var(--danger)}
+.icon.back:hover{color:var(--accent)}
+.head-row{display:grid;grid-template-columns:22px minmax(0,1fr) 74px 54px 34px;gap:8px;padding:0 10px 6px;
+  font-size:13px;color:var(--ink-soft)}
+.head-row span:nth-child(3),.head-row span:nth-child(4){text-align:right}
+.actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.btn{border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:8px 14px;font-weight:500}
+.btn:hover{border-color:var(--accent)}
+.btn.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.warn{color:var(--danger);font-size:14px;margin:10px 0 0;min-height:1.2em}
+
+.history{margin-top:20px;border-top:1px solid var(--line);padding-top:14px}
+.history h3{font-size:15px;margin:0 0 8px;display:flex;justify-content:space-between;align-items:center}
+.history h3 button{border:0;background:none;color:var(--ink-soft);font-size:13px}
+.history ol{margin:0;padding-left:1.4em;color:var(--ink-soft);font-size:14px;max-height:180px;overflow:auto}
+.history li span{color:var(--ink)}
+.empty{color:var(--ink-soft);font-size:14px}
+
+@media (prefers-reduced-motion: reduce){
+  .tube.shake{animation:none}
+  .drawn,.result.pop .name{transition:none;animation:none}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>轉盤抽籤</h1>
+    <div class="tabs" role="group" aria-label="切換模式">
+      <button type="button" data-mode="wheel" aria-pressed="true">轉盤</button>
+      <button type="button" data-mode="lots" aria-pressed="false">抽籤</button>
+    </div>
+  </header>
+
+  <div class="grid">
+    <section class="stage" aria-label="抽選區">
+      <div class="wheel-box" id="wheelBox">
+        <div class="pointer" aria-hidden="true"></div>
+        <canvas id="wheel" aria-label="轉盤"></canvas>
+        <div class="hub" aria-hidden="true">轉</div>
+      </div>
+      <div class="lots-box" id="lotsBox" hidden>
+        <div class="tube" id="tube"><div class="body"></div></div>
+        <div class="drawn" id="drawn" aria-hidden="true"></div>
+      </div>
+      <button type="button" class="go" id="go">開始</button>
+      <div class="result" id="result" aria-live="polite"><div class="meta">設定好選項和占比後，按「開始」</div></div>
+      <label class="opts"><input type="checkbox" id="removeAfter"> 抽中的項目自動移出，不再重複抽到</label>
+    </section>
+
+    <section class="panel" aria-label="選項設定">
+      <h2>選項與占比</h2>
+      <p class="hint">「權重」數字越大，被抽中的機率越高。占比會自動換算成百分比。</p>
+      <div class="head-row" aria-hidden="true"><span></span><span>選項</span><span>權重</span><span>占比</span><span></span></div>
+      <ul class="list" id="list"></ul>
+      <p class="warn" id="warn"></p>
+      <div class="actions">
+        <button type="button" class="btn primary" id="add">＋ 新增選項</button>
+        <button type="button" class="btn" id="equal">平均分配</button>
+        <button type="button" class="btn" id="restore">全部放回</button>
+        <button type="button" class="btn" id="reset">恢復範例</button>
+      </div>
+      <div class="history">
+        <h3>抽選紀錄 <button type="button" id="clearHist">清除</button></h3>
+        <ol id="hist"></ol>
+        <p class="empty" id="histEmpty">還沒有紀錄</p>
+      </div>
+    </section>
+  </div>
+</div>
+
+<script>
+window.onerror = function(msg, src, line){
+  var w = document.getElementById("warn");
+  if(w) w.textContent = "程式發生錯誤：" + msg + "（第 " + line + " 行）。請截圖給克勞德。";
+};
+</script>
+<script>
+(function(){
+  const PALETTE = ["#C9A3A3","#A3BBA8","#9FB3CB","#D9BC8C","#B6A9CB","#8FAFA8","#D6A898","#AFA68F","#A8B8C9","#C7B49B","#B59CB0","#9DB59A"];
+  const KEY = "wheel-lots-v1";
+  const SAMPLE = () => ([
+    {name:"排骨便當", weight:3},{name:"雞腿便當", weight:3},{name:"牛肉麵", weight:2},
+    {name:"水餃", weight:2},{name:"咖哩飯", weight:1},{name:"再想想", weight:1}
+  ].map((it,i)=>({id:uid(), name:it.name, weight:it.weight, color:PALETTE[i%PALETTE.length], out:false})));
+
+  function uid(){ return Math.random().toString(36).slice(2,9); }
+  function rand(){ const a=new Uint32Array(1); crypto.getRandomValues(a); return a[0]/4294967296; }
+
+  let state = load() || {items:SAMPLE(), mode:"wheel", removeAfter:false, history:[]};
+  let rotation = 0, busy = false;
+
+  function load(){
+    try{ const s = JSON.parse(localStorage.getItem(KEY)); if(s && Array.isArray(s.items)) return s; }catch(e){}
+    return null;
+  }
+  function save(){ try{ localStorage.setItem(KEY, JSON.stringify(state)); }catch(e){} }
+
+  const $ = id => document.getElementById(id);
+  const list=$("list"), warn=$("warn"), canvas=$("wheel"), ctx=canvas.getContext("2d");
+
+  function active(){ return state.items.filter(it=>!it.out && it.weight>0 && it.name.trim()!==""); }
+  function total(){ return active().reduce((s,it)=>s+it.weight,0); }
+  function fmtPct(p){ return (p>=10||p===0? p.toFixed(0): p.toFixed(1)) + "%"; }
+
+  /* ---------- 清單 ---------- */
+  function renderList(){
+    const t = total();
+    list.innerHTML = "";
+    state.items.forEach((it,idx)=>{
+      const li = document.createElement("li");
+      li.className = "row" + (it.out ? " out" : "");
+      const counted = !it.out && it.weight>0 && it.name.trim()!=="";
+      const pct = counted && t>0 ? it.weight/t*100 : 0;
+      li.innerHTML = `
+        <button type="button" class="dot" title="換顏色" aria-label="換顏色" style="background:${it.color}"></button>
+        <input type="text" value="" aria-label="選項名稱" placeholder="輸入選項">
+        <input type="number" min="0" step="1" inputmode="decimal" aria-label="權重">
+        <span class="pct">${it.out ? "已抽出" : fmtPct(pct)}</span>
+        ${it.out
+          ? `<button type="button" class="icon back" title="放回" aria-label="放回">↺</button>`
+          : `<button type="button" class="icon del" title="刪除" aria-label="刪除">✕</button>`}
+        <span class="bar" style="width:${pct}%;background:${it.color}"></span>`;
+      const [dot,name,weight] = li.querySelectorAll("button.dot, input");
+      name.value = it.name; weight.value = it.weight;
+      name.disabled = weight.disabled = busy;
+      dot.onclick = ()=>{ if(busy) return; const i=PALETTE.indexOf(it.color); it.color=PALETTE[(i+1)%PALETTE.length]; commit(); };
+      name.oninput = ()=>{ it.name = name.value; commit(false); };
+      weight.oninput = ()=>{ const v=parseFloat(weight.value); it.weight = isFinite(v)&&v>0 ? v : 0; commit(false); };
+      weight.onblur = ()=>{ weight.value = it.weight; };
+      const btn = li.querySelector(".icon");
+      btn.onclick = ()=>{
+        if(busy) return;
+        if(it.out){ it.out=false; } else { state.items.splice(idx,1); }
+        commit();
+      };
+      list.appendChild(li);
+    });
+    updateWarn();
+  }
+  function refreshNumbers(){
+    const t = total();
+    [...list.children].forEach((li,i)=>{
+      const it = state.items[i]; if(!it) return;
+      const counted = !it.out && it.weight>0 && it.name.trim()!=="";
+      const pct = counted && t>0 ? it.weight/t*100 : 0;
+      li.querySelector(".pct").textContent = it.out ? "已抽出" : fmtPct(pct);
+      li.querySelector(".bar").style.width = pct + "%";
+    });
+    updateWarn();
+  }
+  function updateWarn(){
+    const n = active().length;
+    warn.textContent = n===0 ? "目前沒有可以抽的選項：請輸入名稱，並把權重設成大於 0。" :
+                       n===1 ? "只剩 1 個選項，抽了一定是它。" : "";
+    $("go").disabled = busy || n===0;
+  }
+  function commit(rebuild=true){
+    save();
+    if(rebuild) renderList(); else refreshNumbers();
+    drawWheel();
+  }
+
+  /* ---------- 轉盤 ---------- */
+  function squareBoxes(){
+    // 舊版手機瀏覽器不支援 aspect-ratio，直接用程式把高度設成和寬度一樣
+    ["wheelBox","lotsBox"].forEach(function(id){ var b=$(id); if(!b.hidden) b.style.height = b.offsetWidth + "px"; });
+  }
+  function sizeCanvas(){
+    squareBoxes();
+    const r = canvas.getBoundingClientRect(), dpr = window.devicePixelRatio||1;
+    canvas.width = Math.round(r.width*dpr); canvas.height = Math.round(r.height*dpr);
+    drawWheel();
+  }
+  function cssVar(n){ return getComputedStyle(document.documentElement).getPropertyValue(n).trim(); }
+  function drawWheel(){
+    const W = canvas.width, H = canvas.height; if(!W) return;
+    const cx=W/2, cy=H/2, R=Math.min(W,H)/2 - W*0.02;
+    ctx.clearRect(0,0,W,H);
+    const items = active(), t = total();
+    ctx.save(); ctx.translate(cx,cy); ctx.rotate(rotation);
+    if(!items.length){
+      ctx.beginPath(); ctx.arc(0,0,R,0,Math.PI*2); ctx.fillStyle=cssVar("--surface-2"); ctx.fill();
+      ctx.restore(); return;
+    }
+    let a = -Math.PI/2;
+    items.forEach(it=>{
+      const sweep = it.weight/t*Math.PI*2;
+      ctx.beginPath(); ctx.moveTo(0,0); ctx.arc(0,0,R,a,a+sweep); ctx.closePath();
+      ctx.fillStyle = it.color; ctx.fill();
+      ctx.strokeStyle = "rgba(255,255,255,.85)"; ctx.lineWidth = W*0.006; ctx.stroke();
+      // 文字：放不下時先縮小字，還是放不下就換行，完整顯示不省略
+      const label = it.name.trim();
+      if(label){
+        const mid = a+sweep/2;
+        const flip = Math.cos(mid + rotation) < 0;          // 在左半邊時翻轉，文字不會倒過來
+        const maxW = R*0.62;                                 // 沿半徑可用的長度
+        const band = Math.min(sweep*R*0.6, R*0.9);           // 扇形在文字位置的寬度
+        const FONT = getComputedStyle(document.documentElement).getPropertyValue("--display").trim() || "sans-serif";
+        const fsMax = Math.min(W*0.052, band*0.8), fsMin = W*0.026, fsFloor = W*0.017;
+        const fits = f => { ctx.font = `${f}px ${FONT}`; return ctx.measureText(label).width <= maxW; };
+        let fs = Math.max(fsMax, fsFloor), lines = [label];
+        while(fs > fsMin && !fits(fs)) fs -= W*0.002;
+        if(!fits(fs)){
+          for(fs = Math.max(fsMax, fsFloor); ; fs -= W*0.002){
+            ctx.font = `${fs}px ${FONT}`;
+            lines = []; let cur = "";
+            for(const ch of label){
+              if(cur && ctx.measureText(cur+ch).width > maxW){ lines.push(cur); cur = ch; } else cur += ch;
+            }
+            if(cur) lines.push(cur);
+            if(lines.length*fs*1.12 <= band || fs <= fsFloor) break;
+          }
+        }
+        ctx.save(); ctx.rotate(flip ? mid + Math.PI : mid);
+        ctx.fillStyle = "#2B3036"; ctx.textAlign = flip ? "left" : "right"; ctx.textBaseline = "middle";
+        ctx.font = `${fs}px ${FONT}`;
+        const lh = fs*1.12, x = flip ? -R*0.9 : R*0.9;
+        lines.forEach((ln,i)=> ctx.fillText(ln, x, (i-(lines.length-1)/2)*lh));
+        ctx.restore();
+      }
+      a += sweep;
+    });
+    ctx.beginPath(); ctx.arc(0,0,R,0,Math.PI*2); ctx.strokeStyle="rgba(0,0,0,.08)"; ctx.lineWidth=W*0.008; ctx.stroke();
+    ctx.restore();
+  }
+
+  function pick(){
+    const items = active(), t = total(); let r = rand()*t;
+    for(const it of items){ if(r < it.weight) return it; r -= it.weight; }
+    return items[items.length-1];
+  }
+
+  function spinTo(item, done){
+    const items = active(), t = total();
+    let acc = 0; for(const it of items){ if(it===item) break; acc += it.weight; }
+    const startF = acc/t, endF = (acc+item.weight)/t;
+    const f = startF + (endF-startF)*(0.15 + 0.7*rand());       // 停在扇形內 15%–85% 的位置
+    const theta = f*Math.PI*2;
+    const TAU = Math.PI*2;
+    const base = ((-theta - rotation) % TAU + TAU) % TAU;
+    const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const turns = reduce ? 1 : 6;
+    const from = rotation, delta = base + TAU*turns, dur = reduce ? 600 : 4800;
+    const t0 = performance.now();
+    function frame(now){
+      const p = Math.min(1,(now-t0)/dur);
+      const e = 1 - Math.pow(1-p, 4);
+      rotation = from + delta*e; drawWheel();
+      if(p<1) requestAnimationFrame(frame); else { rotation = from + delta; done(); }
+    }
+    requestAnimationFrame(frame);
+  }
+
+  /* ---------- 籤筒 ---------- */
+  function buildSticks(){
+    const tube = $("tube"); tube.querySelectorAll(".stick").forEach(s=>s.remove());
+    const n = 9;
+    for(let i=0;i<n;i++){
+      const s = document.createElement("div"); s.className="stick";
+      s.style.left = (6 + i*(82/(n-1))) + "%";
+      s.style.transform = `rotate(${(i-(n-1)/2)*4}deg)`;
+      s.style.height = (58 + (i*37%17)) + "%";
+      tube.appendChild(s);
+    }
+  }
+  function drawLot(item, done){
+    const tube=$("tube"), drawn=$("drawn");
+    drawn.classList.remove("show");
+    const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    tube.classList.add("shake");
+    setTimeout(()=>{
+      tube.classList.remove("shake");
+      // 籤上直書：每行最多 8 字，字多就分成多行（由右往左讀），字也跟著縮小
+      const chars = [...item.name.trim()];
+      const cols = Math.max(1, Math.ceil(chars.length/8));
+      const per = Math.ceil(chars.length/cols);
+      drawn.innerHTML = "";
+      drawn.style.fontSize = cols===1 ? "" : `calc(clamp(20px,5vw,28px) * ${cols===2 ? 0.82 : Math.max(0.5, 2/cols)})`;
+      for(let c=0;c<cols;c++){
+        const col = document.createElement("div"); col.className = "col";
+        chars.slice(c*per,(c+1)*per).forEach(ch=>{ const sp=document.createElement("span"); sp.textContent=ch; col.appendChild(sp); });
+        drawn.appendChild(col);
+      }
+      requestAnimationFrame(()=>drawn.classList.add("show"));
+      setTimeout(done, reduce?0:450);
+    }, reduce?200:1300);
+  }
+
+  /* ---------- 開始 ---------- */
+  function showResult(item, chance){
+    const box = $("result");
+    box.classList.remove("pop"); void box.offsetWidth;
+    box.innerHTML = `<div class="name"></div><div class="meta">抽中機率 ${fmtPct(chance)}</div>`;
+    box.querySelector(".name").textContent = item.name.trim();
+    box.classList.add("pop");
+  }
+  function setBusy(b){
+    busy = b;
+    document.querySelectorAll(".row input, .actions button, .tabs button, #removeAfter").forEach(el=>el.disabled=b);
+    updateWarn();
+  }
+  $("go").onclick = ()=>{
+    if(busy || !active().length) return;
+    const item = pick(), chance = item.weight/total()*100;
+    setBusy(true);
+    const finish = ()=>{
+      showResult(item, chance);
+      const d = new Date();
+      state.history.unshift({name:item.name.trim(), time:`${String(d.getHours()).padStart(2,"0")}:${String(d.getMinutes()).padStart(2,"0")}`, mode:state.mode});
+      state.history = state.history.slice(0,30);
+      if(state.removeAfter) item.out = true;
+      setBusy(false); save(); renderList(); renderHistory();
+      if(state.removeAfter) drawWheel();
+    };
+    if(state.mode==="wheel") spinTo(item, finish); else drawLot(item, finish);
+  };
+
+  /* ---------- 其他控制 ---------- */
+  $("add").onclick = ()=>{
+    const used = new Set(state.items.map(i=>i.color));
+    const color = PALETTE.find(c=>!used.has(c)) || PALETTE[state.items.length%PALETTE.length];
+    state.items.push({id:uid(), name:"", weight:1, color, out:false});
+    commit();
+    const inputs = list.querySelectorAll('input[type=text]'); inputs[inputs.length-1].focus();
+  };
+  $("equal").onclick = ()=>{ state.items.forEach(it=>{ if(!it.out) it.weight=1; }); commit(); };
+  $("restore").onclick = ()=>{ state.items.forEach(it=>it.out=false); commit(); };
+  $("reset").onclick = ()=>{
+    if(!confirm("要把選項恢復成範例嗎？目前的選項會被取代。")) return;
+    state.items = SAMPLE(); commit();
+  };
+  $("clearHist").onclick = ()=>{ state.history=[]; save(); renderHistory(); };
+  $("removeAfter").checked = !!state.removeAfter;
+  $("removeAfter").onchange = e=>{ state.removeAfter = e.target.checked; save(); };
+
+  function renderHistory(){
+    const ol=$("hist"); ol.innerHTML="";
+    state.history.forEach(h=>{
+      const li=document.createElement("li");
+      li.innerHTML = `<span></span>　${h.time}・${h.mode==="wheel"?"轉盤":"抽籤"}`;
+      li.querySelector("span").textContent = h.name;
+      ol.appendChild(li);
+    });
+    $("histEmpty").hidden = state.history.length>0;
+  }
+
+  function setMode(m){
+    state.mode = m; save();
+    document.querySelectorAll(".tabs button").forEach(b=>b.setAttribute("aria-pressed", String(b.dataset.mode===m)));
+    $("wheelBox").hidden = m!=="wheel"; $("lotsBox").hidden = m!=="lots";
+    $("go").textContent = m==="wheel" ? "開始轉" : "抽一支";
+    if(m==="wheel") sizeCanvas(); else squareBoxes();
+  }
+  document.querySelectorAll(".tabs button").forEach(b=>b.onclick=()=>{ if(!busy) setMode(b.dataset.mode); });
+
+  window.addEventListener("resize", ()=>{ if(state.mode==="wheel") sizeCanvas(); else squareBoxes(); });
+  try{
+    const mq = window.matchMedia ? matchMedia("(prefers-color-scheme: dark)") : null;
+    if(mq && mq.addEventListener) mq.addEventListener("change", drawWheel);
+    else if(mq && mq.addListener) mq.addListener(drawWheel);
+  }catch(e){}
+
+  buildSticks(); renderList(); renderHistory(); setMode(state.mode||"wheel");
+  if(document.fonts && document.fonts.ready) document.fonts.ready.then(drawWheel);
+})();
+</script>
+</body>
+</html>
