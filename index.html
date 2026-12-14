@@ -95,7 +95,11 @@ h1{font-family:var(--display);font-weight:700;font-size:30px;margin:0;letter-spa
 .panel h2{font-size:18px;margin:0 0 4px;font-weight:700}
 .hint{color:var(--ink-soft);font-size:14px;margin:0 0 14px}
 .list{display:flex;flex-direction:column;gap:8px;margin:0;padding:0;list-style:none}
-.row{display:grid;grid-template-columns:22px minmax(0,1fr) 74px 54px 34px;gap:8px;align-items:center;
+.grip{width:24px;height:34px;display:grid;place-items:center;color:var(--ink-soft);cursor:grab;touch-action:none;user-select:none;font-size:18px;border-radius:6px}
+.grip:hover{background:var(--surface)}
+.row.dragging{box-shadow:0 6px 18px rgba(0,0,0,.18);z-index:5;opacity:.95;background:var(--surface)}
+body.drag-on{cursor:grabbing;user-select:none}
+.row{display:grid;grid-template-columns:24px 22px minmax(0,1fr) 74px 54px 34px;gap:8px;align-items:center;
   background:var(--surface-2);border-radius:12px;padding:8px 10px;position:relative;overflow:hidden}
 .row .bar{position:absolute;left:0;bottom:0;height:3px;border-radius:0 3px 3px 0;transition:width .25s}
 .row.out{opacity:.5}
@@ -107,9 +111,9 @@ h1{font-family:var(--display);font-weight:700;font-size:30px;margin:0;letter-spa
 .icon{border:0;background:transparent;width:34px;height:34px;border-radius:8px;color:var(--ink-soft);font-size:18px;line-height:1}
 .icon:hover{background:var(--surface);color:var(--danger)}
 .icon.back:hover{color:var(--accent)}
-.head-row{display:grid;grid-template-columns:22px minmax(0,1fr) 74px 54px 34px;gap:8px;padding:0 10px 6px;
+.head-row{display:grid;grid-template-columns:24px 22px minmax(0,1fr) 74px 54px 34px;gap:8px;padding:0 10px 6px;
   font-size:13px;color:var(--ink-soft)}
-.head-row span:nth-child(3),.head-row span:nth-child(4){text-align:right}
+.head-row span:nth-child(4),.head-row span:nth-child(5){text-align:right}
 .actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
 .btn{border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:8px 14px;font-weight:500}
 .btn:hover{border-color:var(--accent)}
@@ -157,8 +161,8 @@ h1{font-family:var(--display);font-weight:700;font-size:30px;margin:0;letter-spa
 
     <section class="panel" aria-label="選項設定">
       <h2>選項與占比</h2>
-      <p class="hint">「權重」數字越大，被抽中的機率越高。占比會自動換算成百分比。</p>
-      <div class="head-row" aria-hidden="true"><span></span><span>選項</span><span>權重</span><span>占比</span><span></span></div>
+      <p class="hint">「權重」數字越大，被抽中的機率越高。占比會自動換算成百分比。按住左邊的 ⠿ 上下拖曳，可以調整順序（轉盤上的排列也會跟著變）。</p>
+      <div class="head-row" aria-hidden="true"><span></span><span></span><span>選項</span><span>權重</span><span>占比</span><span></span></div>
       <ul class="list" id="list"></ul>
       <p class="warn" id="warn"></p>
       <div class="actions">
@@ -217,9 +221,11 @@ window.onerror = function(msg, src, line){
     state.items.forEach((it,idx)=>{
       const li = document.createElement("li");
       li.className = "row" + (it.out ? " out" : "");
+      li.dataset.id = it.id;
       const counted = !it.out && it.weight>0 && it.name.trim()!=="";
       const pct = counted && t>0 ? it.weight/t*100 : 0;
       li.innerHTML = `
+        <span class="grip" title="拖曳調整順序" aria-label="拖曳調整順序">⠿</span>
         <button type="button" class="dot" title="換顏色" aria-label="換顏色" style="background:${it.color}"></button>
         <input type="text" value="" aria-label="選項名稱" placeholder="輸入選項">
         <input type="number" min="0" step="1" inputmode="decimal" aria-label="權重">
@@ -241,9 +247,41 @@ window.onerror = function(msg, src, line){
         if(it.out){ it.out=false; } else { state.items.splice(idx,1); }
         commit();
       };
+      li.querySelector(".grip").addEventListener("pointerdown", e=>startDrag(e, li));
       list.appendChild(li);
     });
     updateWarn();
+  }
+
+  /* ---------- 拖曳排序（滑鼠、手指都可以） ---------- */
+  function startDrag(e, li){
+    if(busy) return;
+    e.preventDefault();
+    const grip = e.currentTarget;
+    try{ grip.setPointerCapture(e.pointerId); }catch(_){}
+    li.classList.add("dragging"); document.body.classList.add("drag-on");
+    const move = ev=>{
+      const y = ev.clientY;
+      const rows = [...list.children].filter(r=>r!==li);
+      let placed = false;
+      for(const r of rows){
+        const b = r.getBoundingClientRect();
+        if(y < b.top + b.height/2){ if(li.nextSibling!==r) list.insertBefore(li, r); placed = true; break; }
+      }
+      if(!placed && list.lastChild!==li) list.appendChild(li);
+    };
+    const up = ()=>{
+      grip.removeEventListener("pointermove", move);
+      grip.removeEventListener("pointerup", up);
+      grip.removeEventListener("pointercancel", up);
+      li.classList.remove("dragging"); document.body.classList.remove("drag-on");
+      const order = [...list.children].map(r=>r.dataset.id);
+      state.items.sort((a,b)=>order.indexOf(a.id)-order.indexOf(b.id));
+      commit();
+    };
+    grip.addEventListener("pointermove", move);
+    grip.addEventListener("pointerup", up);
+    grip.addEventListener("pointercancel", up);
   }
   function refreshNumbers(){
     const t = total();
