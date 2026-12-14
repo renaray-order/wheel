@@ -259,25 +259,38 @@ window.onerror = function(msg, src, line){
     e.preventDefault();
     const grip = e.currentTarget;
     try{ grip.setPointerCapture(e.pointerId); }catch(_){}
+    const rows = [...list.children];
+    const from = rows.indexOf(li);
+    const r0 = rows[0].getBoundingClientRect();
+    const gap = rows.length>1 ? rows[1].getBoundingClientRect().top - r0.top : r0.height + 8;
+    const startY = e.clientY;
+    let to = from;
     li.classList.add("dragging"); document.body.classList.add("drag-on");
+    rows.forEach(r=>{ if(r!==li) r.style.transition = "transform .18s ease"; });
     const move = ev=>{
-      const y = ev.clientY;
-      const rows = [...list.children].filter(r=>r!==li);
-      let placed = false;
-      for(const r of rows){
-        const b = r.getBoundingClientRect();
-        if(y < b.top + b.height/2){ if(li.nextSibling!==r) list.insertBefore(li, r); placed = true; break; }
-      }
-      if(!placed && list.lastChild!==li) list.appendChild(li);
+      let dy = ev.clientY - startY;
+      dy = Math.max(-from*gap, Math.min((rows.length-1-from)*gap, dy));
+      li.style.transform = `translateY(${dy}px)`;
+      to = Math.round(from + dy/gap);
+      rows.forEach((r,i)=>{
+        if(r===li) return;
+        let s = 0;
+        if(from<to && i>from && i<=to) s = -gap;
+        else if(from>to && i<from && i>=to) s = gap;
+        r.style.transform = s ? `translateY(${s}px)` : "";
+      });
     };
     const up = ()=>{
       grip.removeEventListener("pointermove", move);
       grip.removeEventListener("pointerup", up);
       grip.removeEventListener("pointercancel", up);
-      li.classList.remove("dragging"); document.body.classList.remove("drag-on");
-      const order = [...list.children].map(r=>r.dataset.id);
-      state.items.sort((a,b)=>order.indexOf(a.id)-order.indexOf(b.id));
-      commit();
+      li.style.transition = "transform .15s ease";
+      li.style.transform = `translateY(${(to-from)*gap}px)`;
+      setTimeout(()=>{
+        rows.forEach(r=>{ r.style.transition = ""; r.style.transform = ""; });
+        li.classList.remove("dragging"); document.body.classList.remove("drag-on");
+        if(to!==from){ const [m] = state.items.splice(from,1); state.items.splice(to,0,m); commit(); }
+      }, 160);
     };
     grip.addEventListener("pointermove", move);
     grip.addEventListener("pointerup", up);
