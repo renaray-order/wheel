@@ -445,7 +445,7 @@ window.onerror = function(msg, src, line){
   /* 選項清單
      lists：所有清單。鍵是玩法名稱（wheel…）的，是那個玩法「自己的」清單；其他鍵（shared、g…）是「一起用」的清單。
      use[玩法]：這個玩法現在用哪一份清單。幾個玩法 use 一樣，就是共用同一份選項。
-     玩法加入別人的清單時，自己原本的清單會留著；取消勾選就換回自己原本的，不會洗掉。 */
+     在某個玩法的頁面勾選別的玩法，就是「改用那個玩法的清單」；自己原本的清單會留著，取消勾選就換回來，不會洗掉。 */
   const copyList = a => a.map(it=>Object.assign({}, it, {id:uid(), out:false}));
   if(!state.lists || typeof state.lists!=="object"){               // 最早的版本只有一份 items，當成大家一起用的清單
     state.lists = {shared: Array.isArray(state.items) ? state.items : SAMPLE()};
@@ -473,21 +473,33 @@ window.onerror = function(msg, src, line){
     if(k===x) return;
     if(!ITEM_MODES.some(m=>m!==x && state.use[m]===k)){ state.lists[x] = state.lists[k]; delete state.lists[k]; }
   }
-  function linkMode(m, x){                  // 讓 x 改用和 m 一樣的清單
-    if(state.use[m]===m){                   // m 原本用自己的：開一份「一起用」的清單，m 自己那份照樣留著
-      const g = "g" + uid();
-      state.lists[g] = state.lists[m]; state.lists[m] = copyList(state.lists[g]);
-      state.use[m] = g;
-    }
-    leaveList(x);
-    state.use[x] = state.use[m];
+  function startGroup(x){                   // x 原本用自己的：開一份「一起用」的清單，x 自己那份另外留一份
+    if(state.use[x]!==x) return;
+    const g = "g" + uid();
+    state.lists[g] = state.lists[x]; state.lists[x] = copyList(state.lists[g]);
+    state.use[x] = g;
   }
-  function unlinkMode(x){                   // x 換回自己原本的清單
-    const k = state.use[x];
-    if(k===x) return;
-    leaveList(x);
-    if(!Array.isArray(state.lists[x])) state.lists[x] = copyList(state.lists[k]);
-    state.use[x] = x;
+  function joinList(y, k){                  // y 改用清單 k；y 現在看到的內容先存成它自己的，取消勾選時換回來
+    const old = state.use[y];
+    if(old===k) return;
+    if(old!==y){
+      if(ITEM_MODES.some(z=>z!==y && state.use[z]===old)) state.lists[y] = copyList(state.lists[old]);
+      else { state.lists[y] = state.lists[old]; delete state.lists[old]; }
+    }
+    state.use[y] = k;
+  }
+  function linkMode(m, x){                  // 勾選 x：這頁（和原本已經勾選的玩法）一律改用 x 的內容，不會把自己的推給 x
+    if(state.use[m]===state.use[x]) return;
+    const crew = [m].concat(partners(m));
+    startGroup(x);
+    crew.forEach(y=>joinList(y, state.use[x]));
+  }
+  function unlinkMode(m){                   // 目前這頁 m 不再跟別人共用，換回自己原本的清單
+    const k = state.use[m];
+    if(k===m) return;
+    leaveList(m);
+    if(!Array.isArray(state.lists[m])) state.lists[m] = copyList(state.lists[k]);
+    state.use[m] = m;
   }
   Object.defineProperty(state, "items", {        // 其他程式照舊用 state.items，自動指到目前該用的那一份
     get(){ return state.lists[listKey()]; },
@@ -1399,7 +1411,7 @@ window.onerror = function(msg, src, line){
       cb.dataset.mode = x; cb.checked = with_.indexOf(x)>=0; cb.disabled = busy;
       cb.onchange = ()=>{
         if(busy){ cb.checked = !cb.checked; return; }
-        if(cb.checked) linkMode(m, x); else unlinkMode(x);
+        if(cb.checked) linkMode(m, x); else unlinkMode(m);
         save(); renderList(); setMode(m);
       };
       box.appendChild(lb);
@@ -1407,8 +1419,8 @@ window.onerror = function(msg, src, line){
     $("itemsTitle").textContent = !with_.length ? `選項與占比・${nm}專用`
       : with_.length===ITEM_MODES.length-1 ? "選項與占比・四種玩法共用" : `選項與占比・${nm}、${names}共用`;
     $("shareInfo").textContent = !with_.length
-      ? `目前「${nm}」用自己的選項。勾選其他玩法，那個玩法就會改用和${nm}一樣的選項；取消勾選，它會換回自己原本的選項。`
-      : `「${nm}」和「${names}」用同一份選項，在這裡改，它們也會跟著變。取消勾選，那個玩法會換回自己原本的選項，不會被洗掉。`;
+      ? `目前「${nm}」用自己的選項。勾選某個玩法，${nm}就會改用那個玩法的選項；之後取消勾選，會換回${nm}自己原本的選項，不會被洗掉。`
+      : `「${nm}」現在和「${names}」用同一份選項，在這裡改，它們也會跟著變。再勾其他玩法，就會一起改用那個玩法的選項。取消勾選，${nm}就換回自己原本的選項，不會被洗掉。`;
   }
   $("clearHist").onclick =()=>{ state.history=[]; save(); renderHistory(); };
   $("removeAfter").checked = !!state.removeAfter;
