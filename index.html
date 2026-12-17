@@ -164,10 +164,15 @@ body.drag-on{cursor:grabbing;user-select:none}
 .lad-res{background:var(--surface-2);color:var(--ink-soft)}
 .lad-res.show{color:#2B3036}
 #ladSvg{display:block;width:100%;height:300px;color:var(--ink-soft);margin:4px 0}
-.lrow,.lhead{display:grid;grid-template-columns:18px minmax(0,1fr) minmax(0,1fr) 34px;gap:8px;align-items:center}
-.lrow{background:var(--surface-2);border-radius:12px;padding:8px 10px}
-.lhead{padding:0 10px 6px;font-size:13px;color:var(--ink-soft)}
+.lrow{display:grid;grid-template-columns:24px 20px minmax(0,1fr) 34px;gap:8px;align-items:center;
+  background:var(--surface-2);border-radius:12px;padding:8px 10px;position:relative}
+.lrow.dragging{box-shadow:0 6px 18px rgba(0,0,0,.18);z-index:5;opacity:.95;background:var(--surface)}
 .lrow .dot{cursor:default}
+.lrow .num{width:20px;height:20px;border-radius:50%;background:var(--line);color:var(--ink);font-size:12px;font-weight:700;
+  display:grid;place-items:center;font-variant-numeric:tabular-nums}
+.panel h3.sub{font-size:15px;margin:16px 0 8px;font-weight:700}
+.panel h3.sub:first-of-type{margin-top:4px}
+.panel .actions + h3.sub{margin-top:20px}
 .lrow input{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:6px 8px;min-width:0;width:100%}
 
 /* 分組 */
@@ -179,6 +184,51 @@ body.drag-on{cursor:grabbing;user-select:none}
 .gopts{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:12px}
 .gopts input{width:80px;border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:6px 8px;text-align:right}
 .gopts .info{color:var(--ink-soft);font-size:14px}
+
+/* 分帳 */
+.split-box{width:100%;display:flex;flex-direction:column;gap:16px}
+.split-total{text-align:center}
+.split-total .big{font-family:var(--display);font-weight:700;font-size:34px;line-height:1.2}
+.split-total .meta{color:var(--ink-soft);font-size:14px}
+.split-table{width:100%;border-collapse:collapse;font-size:15px}
+.split-table th{font-size:13px;font-weight:500;color:var(--ink-soft);text-align:right;padding:0 8px 6px;border-bottom:1px solid var(--line)}
+.split-table th:first-child,.split-table td:first-child{text-align:left}
+.split-table td{padding:9px 8px;border-bottom:1px solid var(--line);text-align:right;font-variant-numeric:tabular-nums;vertical-align:middle}
+.split-table td:first-child{font-weight:700;word-break:break-all}
+.split-table .pdot{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:6px;vertical-align:-1px}
+.split-table .owe{color:var(--danger);font-weight:700}
+.split-table .back{color:var(--accent);font-weight:700}
+.split-table .even{color:var(--ink-soft)}
+.split-box h3{font-size:16px;margin:0 0 8px}
+.transfers{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.transfers li{display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:var(--surface-2);border-radius:12px;padding:10px 14px;font-size:16px}
+.transfers .who{font-weight:700}
+.transfers .arrow{color:var(--ink-soft)}
+.transfers .amt{margin-left:auto;font-family:var(--display);font-weight:700;font-size:19px;font-variant-numeric:tabular-nums}
+.split-note{background:var(--surface-2);border-radius:12px;padding:10px 14px;color:var(--ink-soft);font-size:14px;margin:0}
+.split-detail summary{cursor:pointer;font-weight:700;font-size:15px}
+.split-detail ul{margin:8px 0 0;padding-left:1.2em;font-size:14px;color:var(--ink-soft)}
+.split-detail li{margin-bottom:6px}
+.split-detail li b{color:var(--ink)}
+.copy-row{display:flex;justify-content:center;gap:8px;align-items:center;flex-wrap:wrap}
+.copy-row .ok{color:var(--accent);font-size:14px}
+.shead,.prow{display:grid;grid-template-columns:24px 20px minmax(0,1fr) 104px 34px;gap:8px;align-items:center}
+.shead{padding:0 10px 6px;font-size:13px;color:var(--ink-soft)}
+.shead span:nth-child(4){text-align:right}
+.prow,.irow{background:var(--surface-2);border-radius:12px;padding:8px 10px;position:relative}
+.prow.dragging,.irow.dragging{box-shadow:0 6px 18px rgba(0,0,0,.18);z-index:5;opacity:.95;background:var(--surface)}
+.prow input,.irow input{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:6px 8px;min-width:0;width:100%}
+.prow input[type=number],.irow input[type=number]{text-align:right}
+.money{position:relative}
+.money::before{content:"$";position:absolute;left:8px;top:50%;transform:translateY(-50%);color:var(--ink-soft);font-size:14px;pointer-events:none}
+.money input{padding-left:20px}
+.irow .top{display:grid;grid-template-columns:24px minmax(0,1fr) 104px 34px;gap:8px;align-items:center}
+.eaters{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:8px 0 2px 32px}
+.chip{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:3px 12px;font-size:14px;color:var(--ink-soft)}
+.chip[aria-pressed="true"]{color:#2B3036;font-weight:700;border-color:transparent}
+.chip.all{border-style:dashed}
+.eaters .each{margin-left:auto;font-size:13px;color:var(--ink-soft);font-variant-numeric:tabular-nums}
+.eaters .each.bad{color:var(--danger)}
 
 @media (prefers-reduced-motion: reduce){
   .tube.shake{animation:none}
@@ -198,6 +248,7 @@ body.drag-on{cursor:grabbing;user-select:none}
       <button type="button" data-mode="race" aria-pressed="false">賽跑</button>
       <button type="button" data-mode="ladder" aria-pressed="false">爬梯子</button>
       <button type="button" data-mode="group" aria-pressed="false">分組</button>
+      <button type="button" data-mode="split" aria-pressed="false">分帳</button>
     </div>
   </header>
 
@@ -216,6 +267,7 @@ body.drag-on{cursor:grabbing;user-select:none}
       <div class="race-box" id="raceBox" hidden></div>
       <div class="ladder-box" id="ladderBox" hidden></div>
       <div class="group-box" id="groupBox" hidden></div>
+      <div class="split-box" id="splitBox" hidden></div>
       <button type="button" class="go" id="go">開始</button>
       <div class="result" id="result" aria-live="polite"><div class="meta">設定好選項和占比後，按「開始」</div></div>
       <label class="opts" id="optsRow"><input type="checkbox" id="removeAfter"> 抽中的項目自動移出，不再重複抽到</label>
@@ -238,12 +290,20 @@ body.drag-on{cursor:grabbing;user-select:none}
 
     <section class="panel" id="panelLadder" aria-label="爬梯子設定" hidden>
       <h2>爬梯子設定</h2>
-      <p class="hint">左邊填「人」（梯子上排），右邊填「結果」（梯子下排），最多 12 列。按梯子上方的名字可以一個一個爬；按「全部揭曉」會依序全部爬完。下排的結果在爬到之前都會先蓋住。</p>
-      <div class="lhead" aria-hidden="true"><span></span><span>上排（人）</span><span>下排（結果）</span><span></span></div>
-      <ul class="list" id="lList"></ul>
+      <p class="hint">上排是「人」、下排是「結果」，兩排分開輸入，各最多 12 個。按住左邊的 ⠿ 上下拖曳可以調整順序（梯子上的位置也會跟著變）。按梯子上方的名字可以一個一個爬；按「全部揭曉」會依序全部爬完。下排的結果在爬到之前都會先蓋住。</p>
+      <h3 class="sub">上排（人）</h3>
+      <ul class="list" id="lpList"></ul>
+      <div class="actions">
+        <button type="button" class="btn primary" id="lpAdd">＋ 新增人</button>
+      </div>
+      <h3 class="sub">下排（結果）</h3>
+      <ul class="list" id="lrList"></ul>
+      <div class="actions">
+        <button type="button" class="btn primary" id="lrAdd">＋ 新增結果</button>
+        <button type="button" class="btn" id="lrShuffle">結果打亂順序</button>
+      </div>
       <p class="warn" id="lWarn"></p>
       <div class="actions">
-        <button type="button" class="btn primary" id="lAdd">＋ 新增一列</button>
         <button type="button" class="btn" id="lRedraw">重畫梯子</button>
         <button type="button" class="btn" id="lReset">恢復範例</button>
       </div>
@@ -265,7 +325,34 @@ body.drag-on{cursor:grabbing;user-select:none}
       </div>
     </section>
 
-    <section class="panel" aria-label="抽選紀錄">
+    <section class="panel" id="panelSplit" aria-label="分帳設定" hidden>
+      <h2>分帳設定</h2>
+      <p class="hint">先填「參加的人」，誰已經先付錢就把金額填在「已先付」。再把每一道菜（或每一筆花費）填進「吃了什麼」，點名字選「誰有吃」，那一筆就由有吃的人平分。左邊會自動算出每個人該付多少、誰要給誰多少錢。要打折可以把金額填成負的（例如 -100）。按住 ⠿ 可以拖曳調整順序。</p>
+      <h3 class="sub">參加的人</h3>
+      <div class="shead" aria-hidden="true"><span></span><span></span><span>名字</span><span>已先付</span><span></span></div>
+      <ul class="list" id="spList"></ul>
+      <div class="actions">
+        <button type="button" class="btn primary" id="spAdd">＋ 新增人</button>
+      </div>
+      <h3 class="sub">吃了什麼</h3>
+      <ul class="list" id="siList"></ul>
+      <div class="actions">
+        <button type="button" class="btn primary" id="siAdd">＋ 新增一筆</button>
+      </div>
+      <div class="gopts">
+        <label for="spService">另外加收服務費</label>
+        <input type="number" id="spService" min="0" step="1" inputmode="decimal">
+        <span>%</span>
+        <span class="info">（沒有就填 0）</span>
+      </div>
+      <p class="warn" id="sWarn"></p>
+      <div class="actions">
+        <button type="button" class="btn" id="sReset">恢復範例</button>
+        <button type="button" class="btn" id="sClear">全部清空</button>
+      </div>
+    </section>
+
+    <section class="panel" id="panelHistory" aria-label="抽選紀錄">
       <div class="history">
         <h3>抽選紀錄 <button type="button" id="clearHist">清除</button></h3>
         <ol id="hist"></ol>
@@ -294,16 +381,34 @@ window.onerror = function(msg, src, line){
   function uid(){ return Math.random().toString(36).slice(2,9); }
   function rand(){ const a=new Uint32Array(1); crypto.getRandomValues(a); return a[0]/4294967296; }
 
-  const LADDER_SAMPLE = () => [{p:"小明",r:"請喝飲料"},{p:"小華",r:"洗碗"},{p:"小美",r:"倒垃圾"},{p:"阿傑",r:"沒事"}];
+  const ladderFrom = (ps, rs) => ({
+    people: ps.map((p,i)=>({id:uid(), name:p, color:PALETTE[i%PALETTE.length]})),
+    results: rs.map(r=>({id:uid(), name:r}))
+  });
+  const LADDER_SAMPLE = () => ladderFrom(["小明","小華","小美","阿傑"], ["請喝飲料","洗碗","倒垃圾","沒事"]);
   const GROUP_SAMPLE = "小明\n小華\n小美\n阿傑\n小玉\n阿志\n佩佩\n大寶";
-  const MODE_NAME = {wheel:"轉盤", lots:"抽籤", flip:"翻牌", race:"賽跑", ladder:"爬梯子", group:"分組"};
+  const SPLIT_SAMPLE = () => {
+    const ps = ["小明","小華","小美","阿傑"].map((n,i)=>({id:uid(), name:n, paid:i===0?990:0, color:PALETTE[i%PALETTE.length]}));
+    const ids = ps.map(p=>p.id), who = idx => idx.map(i=>ids[i]);
+    return {people:ps, service:0, items:[
+      {id:uid(), name:"牛肉麵",   amount:180, eaters:who([0])},
+      {id:uid(), name:"排骨飯",   amount:150, eaters:who([1])},
+      {id:uid(), name:"啤酒",     amount:300, eaters:who([0,3])},
+      {id:uid(), name:"小菜拼盤", amount:240, eaters:who([0,1,2,3])},
+      {id:uid(), name:"炒青菜",   amount:120, eaters:who([1,2])}
+    ]};
+  };
+  const MODE_NAME = {wheel:"轉盤", lots:"抽籤", flip:"翻牌", race:"賽跑", ladder:"爬梯子", group:"分組", split:"分帳"};
   const ITEM_MODES = ["wheel","lots","flip","race"];
   const LADDER_MAX = 12;
 
   let state = load() || {items:SAMPLE(), mode:"wheel", removeAfter:false, history:[]};
   if(!MODE_NAME[state.mode]) state.mode = "wheel";
   if(!Array.isArray(state.history)) state.history = [];
-  if(!state.ladder || !Array.isArray(state.ladder.rows)) state.ladder = {rows:LADDER_SAMPLE()};
+  if(state.ladder && Array.isArray(state.ladder.rows))             // 舊版（上下排綁在同一列）自動轉成上下分開
+    state.ladder = ladderFrom(state.ladder.rows.map(r=>r.p||""), state.ladder.rows.map(r=>r.r||""));
+  if(!state.ladder || !Array.isArray(state.ladder.people) || !Array.isArray(state.ladder.results)) state.ladder = LADDER_SAMPLE();
+  if(!state.split || !Array.isArray(state.split.people) || !Array.isArray(state.split.items)) state.split = SPLIT_SAMPLE();
   if(!state.group || typeof state.group.names!=="string") state.group = {names:GROUP_SAMPLE, count:2, last:null};
   let rotation = 0, busy = false;
   const reduceMotion = () => !!(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches);
@@ -355,19 +460,20 @@ window.onerror = function(msg, src, line){
         if(it.out){ it.out=false; } else { state.items.splice(idx,1); }
         commit();
       };
-      li.querySelector(".grip").addEventListener("pointerdown", e=>startDrag(e, li));
+      li.querySelector(".grip").addEventListener("pointerdown", e=>startDrag(e, li, list, state.items, commit));
       list.appendChild(li);
     });
     updateWarn();
   }
 
   /* ---------- 拖曳排序（滑鼠、手指都可以） ---------- */
-  function startDrag(e, li){
+  // container：清單的 <ul>；arr：對應的資料陣列（順序和畫面一樣）；after：放開後要做的更新
+  function startDrag(e, li, container, arr, after){
     if(busy) return;
     e.preventDefault();
     const grip = e.currentTarget;
     try{ grip.setPointerCapture(e.pointerId); }catch(_){}
-    const rows = [...list.children];
+    const rows = [...container.children];
     const from = rows.indexOf(li);
     const r0 = rows[0].getBoundingClientRect();
     const gap = rows.length>1 ? rows[1].getBoundingClientRect().top - r0.top : r0.height + 8;
@@ -397,7 +503,7 @@ window.onerror = function(msg, src, line){
       setTimeout(()=>{
         rows.forEach(r=>{ r.style.transition = ""; r.style.transform = ""; });
         li.classList.remove("dragging"); document.body.classList.remove("drag-on");
-        if(to!==from){ const [m] = state.items.splice(from,1); state.items.splice(to,0,m); commit(); }
+        if(to!==from){ const [m] = arr.splice(from,1); arr.splice(to,0,m); after(); }
       }, 160);
     };
     grip.addEventListener("pointermove", move);
@@ -420,9 +526,12 @@ window.onerror = function(msg, src, line){
     warn.textContent = n===0 ? "目前沒有可以抽的選項：請輸入名稱，並把權重設成大於 0。" :
                        n===1 ? "只剩 1 個選項，抽了一定是它。" : "";
     // 爬梯子
-    const ln = ladRows().length;
-    $("lWarn").textContent = ln<2 ? "爬梯子至少要 2 個人，請在左欄填上名字。" : "";
-    $("lAdd").disabled = busy || state.ladder.rows.length >= LADDER_MAX;
+    const ln = ladRows().length, rn = state.ladder.results.length;
+    $("lWarn").textContent = ln<2 ? "爬梯子至少要 2 個人，請在「上排」填上名字。" :
+                             rn<ln ? `上排有 ${ln} 人，下排只有 ${rn} 個結果：少的位置會顯示「（空白）」。` :
+                             rn>ln ? `下排有 ${rn} 個結果，比上排的 ${ln} 人多：排在第 ${ln+1} 個以後的結果不會用到。` : "";
+    $("lpAdd").disabled = busy || state.ladder.people.length >= LADDER_MAX;
+    $("lrAdd").disabled = busy || state.ladder.results.length >= LADDER_MAX;
     // 分組
     const gn = groupNames().length, gk = state.group.count;
     $("groupInfo").textContent = `目前名單共 ${gn} 人`;
@@ -641,9 +750,9 @@ window.onerror = function(msg, src, line){
   const SVGNS = "http://www.w3.org/2000/svg", LAD_H = 300, LAD_L = 10;
   let ladder = null;   // {n, rungs, rows, paths, done}
   function ladRows(){
-    return state.ladder.rows.map((r,i)=>({p:r.p, r:r.r, color:PALETTE[i%PALETTE.length]}))
-                            .filter(r=>r.p.trim()!=="").slice(0, LADDER_MAX);
+    return state.ladder.people.filter(p=>p.name.trim()!=="").slice(0, LADDER_MAX).map(p=>({p:p.name, color:p.color}));
   }
+  function ladRes(j){ const r = state.ladder.results[j]; return (r && r.name.trim()) || "（空白）"; }
   const ladX = c => (c+0.5)*100;
   const ladY = k => k<0 ? 0 : k>=LAD_L ? LAD_H : 24 + (k+0.5)*(LAD_H-48)/LAD_L;
   function buildLadder(){
@@ -703,7 +812,7 @@ window.onerror = function(msg, src, line){
     });
     ladder.rows.forEach((r,j)=>{
       const d = document.createElement("div");
-      if(shown[j]){ d.className = "lad-res show"; d.textContent = r.r.trim() || "（空白）"; d.style.background = shown[j]; }
+      if(shown[j]){ d.className = "lad-res show"; d.textContent = ladRes(j); d.style.background = shown[j]; }
       else { d.className = "lad-res"; d.textContent = "？"; }
       bot.appendChild(d);
     });
@@ -742,7 +851,7 @@ window.onerror = function(msg, src, line){
       const i = list[k];
       animatePath(i, ()=>{
         ladder.done[i] = true;
-        const row = ladder.rows[i], end = ladder.paths[i].end, res = ladder.rows[end].r.trim() || "（空白）";
+        const row = ladder.rows[i], end = ladder.paths[i].end, res = ladRes(end);
         const cell = $("ladBot").children[end];
         cell.className = "lad-res show"; cell.textContent = res; cell.style.background = row.color;
         const tb = $("ladTop").children[i]; tb.classList.add("done");
@@ -759,32 +868,50 @@ window.onerror = function(msg, src, line){
     if(!todo.length){ buildLadder(); renderLadder(); updateWarn(); return; }
     runLadder(todo);
   }
-  function renderLadderPanel(){
-    const ul = $("lList"); ul.innerHTML = "";
-    state.ladder.rows.forEach((r,idx)=>{
+  // 上排（人）和下排（結果）各自一個清單，都可以拖曳排序
+  function renderLadderList(kind){
+    const isP = kind==="p", ul = $(isP ? "lpList" : "lrList"), arr = isP ? state.ladder.people : state.ladder.results;
+    ul.innerHTML = "";
+    arr.forEach((r,idx)=>{
       const li = document.createElement("li"); li.className = "lrow";
-      li.innerHTML = `<span class="dot" aria-hidden="true" style="background:${PALETTE[idx%PALETTE.length]}"></span>
-        <input type="text" placeholder="輸入名字" aria-label="第 ${idx+1} 列的人">
-        <input type="text" placeholder="輸入結果" aria-label="第 ${idx+1} 列的結果">
-        <button type="button" class="icon del" title="刪除這一列" aria-label="刪除這一列">✕</button>`;
-      const [p, res] = li.querySelectorAll("input");
-      p.value = r.p; res.value = r.r; p.disabled = res.disabled = busy;
-      p.oninput = ()=>{ r.p = p.value; save(); ladderSync(); };
-      res.oninput = ()=>{ r.r = res.value; save(); ladderSync(); };
+      li.innerHTML = `<span class="grip" title="拖曳調整順序" aria-label="拖曳調整順序">⠿</span>
+        ${isP ? `<span class="dot" aria-hidden="true" style="background:${r.color}"></span>` : `<span class="num" aria-hidden="true">${idx+1}</span>`}
+        <input type="text" placeholder="${isP ? "輸入名字" : "輸入結果"}" aria-label="${isP ? "上排第 "+(idx+1)+" 個人" : "下排第 "+(idx+1)+" 個結果"}">
+        <button type="button" class="icon del" title="刪除" aria-label="刪除">✕</button>`;
+      const inp = li.querySelector("input");
+      inp.value = r.name; inp.disabled = busy;
+      inp.oninput = ()=>{ r.name = inp.value; save(); ladderSync(); };
       const del = li.querySelector("button"); del.disabled = busy;
-      del.onclick = ()=>{ if(busy) return; state.ladder.rows.splice(idx,1); save(); renderLadderPanel(); ladderSync(); };
+      del.onclick = ()=>{ if(busy) return; arr.splice(idx,1); save(); renderLadderList(kind); ladderSync(); };
+      li.querySelector(".grip").addEventListener("pointerdown", e=>startDrag(e, li, ul, arr, ()=>{
+        save(); renderLadderList(kind);
+        if(isP) buildLadder();                 // 換了人的順序就重畫梯子
+        ladderSync();
+      }));
       ul.appendChild(li);
     });
   }
-  $("lAdd").onclick = ()=>{
-    if(busy || state.ladder.rows.length>=LADDER_MAX) return;
-    state.ladder.rows.push({p:"", r:""}); save(); renderLadderPanel(); ladderSync();
-    const ins = $("lList").querySelectorAll("input"); ins[ins.length-2].focus();
+  function renderLadderPanel(){ renderLadderList("p"); renderLadderList("r"); }
+  $("lpAdd").onclick = ()=>{
+    if(busy || state.ladder.people.length>=LADDER_MAX) return;
+    const used = new Set(state.ladder.people.map(p=>p.color));
+    const color = PALETTE.find(c=>!used.has(c)) || PALETTE[state.ladder.people.length%PALETTE.length];
+    state.ladder.people.push({id:uid(), name:"", color}); save(); renderLadderList("p"); ladderSync();
+    const ins = $("lpList").querySelectorAll("input"); ins[ins.length-1].focus();
+  };
+  $("lrAdd").onclick = ()=>{
+    if(busy || state.ladder.results.length>=LADDER_MAX) return;
+    state.ladder.results.push({id:uid(), name:""}); save(); renderLadderList("r"); ladderSync();
+    const ins = $("lrList").querySelectorAll("input"); ins[ins.length-1].focus();
+  };
+  $("lrShuffle").onclick = ()=>{
+    if(busy) return;
+    shuffle(state.ladder.results); save(); renderLadderList("r"); ladderSync();
   };
   $("lRedraw").onclick = ()=>{ if(busy) return; buildLadder(); renderLadder(); updateWarn(); };
   $("lReset").onclick = ()=>{
     if(busy || !confirm("要把爬梯子恢復成範例嗎？目前填的人和結果會被取代。")) return;
-    state.ladder.rows = LADDER_SAMPLE(); save(); renderLadderPanel(); buildLadder(); renderLadder(); updateWarn();
+    state.ladder = LADDER_SAMPLE(); save(); renderLadderPanel(); buildLadder(); renderLadder(); updateWarn();
   };
 
   /* ---------- 分組 ---------- */
@@ -827,6 +954,249 @@ window.onerror = function(msg, src, line){
     state.group = {names:GROUP_SAMPLE, count:2, last:null};
     $("groupNames").value = state.group.names; $("groupCount").value = 2;
     save(); renderGroups(null); updateWarn();
+  };
+
+  /* ---------- 分帳 ---------- */
+  const esc = s => String(s).replace(/[&<>"']/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+  function money(n){ const r = Math.round(n); return (r<0?"-$":"$") + Math.abs(r).toLocaleString("en-US"); }
+  function moneyExact(n){                         // 明細用：除不盡時顯示到小數點 1 位
+    const r = Math.round(n*10)/10, a = Math.abs(r);
+    return (r<0?"-$":"$") + (Number.isInteger(a) ? a.toLocaleString("en-US") : a.toLocaleString("en-US",{minimumFractionDigits:1, maximumFractionDigits:1}));
+  }
+  function num(v){ const x = parseFloat(v); return isFinite(x) ? x : 0; }
+  // 把整數總額依比例分給每個人，四捨五入後加總剛好等於總額（最大餘數法）
+  function allocate(total, ws){
+    const fl = ws.map(w=>Math.floor(w + 1e-9));
+    let rest = total - fl.reduce((a,b)=>a+b, 0);
+    const order = ws.map((w,i)=>({i, f:w - Math.floor(w + 1e-9)})).sort((a,b)=>b.f - a.f);
+    for(let k=0; rest>0 && order.length; k++, rest--) fl[order[k % order.length].i]++;
+    for(let k=0; rest<0 && order.length; k++, rest++) fl[order[order.length-1-(k % order.length)].i]--;
+    return fl;
+  }
+  function splitCalc(){
+    const S = state.split;
+    const people = S.people.filter(p=>p.name.trim()!=="");
+    const ids = new Set(people.map(p=>p.id));
+    const svc = num(S.service) > 0 ? num(S.service) : 0, rate = 1 + svc/100;
+    const raw = {}, detail = {};
+    people.forEach(p=>{ raw[p.id] = 0; detail[p.id] = []; });
+    let sub = 0, counted = 0;
+    const noEater = [];
+    S.items.forEach(it=>{
+      const amt = num(it.amount); if(!amt) return;
+      const label = it.name.trim() || "（沒寫名稱）";
+      const eaters = it.eaters.filter(id=>ids.has(id));
+      if(!eaters.length){ noEater.push(label); return; }
+      sub += amt; counted++;
+      const each = amt/eaters.length;
+      eaters.forEach(id=>{ raw[id] += each*rate; detail[id].push({label, each, n:eaters.length}); });
+    });
+    const bill = Math.round(sub*rate);
+    const owed = allocate(bill, people.map(p=>raw[p.id]));
+    const paid = people.map(p=>Math.round(num(p.paid)));
+    const totalPaid = paid.reduce((a,b)=>a+b, 0);
+    const rows = people.map((p,i)=>({p, owed:owed[i], paid:paid[i], bal:paid[i]-owed[i], detail:detail[p.id]}));
+    // 誰給誰：欠最多的先給拿回最多的
+    let transfers = null;
+    if(totalPaid === bill && totalPaid > 0){
+      transfers = [];
+      const debt = rows.filter(r=>r.bal<0).map(r=>({r, v:-r.bal})).sort((a,b)=>b.v-a.v);
+      const cred = rows.filter(r=>r.bal>0).map(r=>({r, v:r.bal})).sort((a,b)=>b.v-a.v);
+      let i=0, j=0;
+      while(i<debt.length && j<cred.length){
+        const v = Math.min(debt[i].v, cred[j].v);
+        if(v>0) transfers.push({from:debt[i].r.p, to:cred[j].r.p, v});
+        debt[i].v -= v; cred[j].v -= v;
+        if(debt[i].v===0) i++;
+        if(cred[j].v===0) j++;
+      }
+    }
+    return {people, rows, bill, sub, svc, totalPaid, transfers, noEater, counted};
+  }
+  function splitWarnText(c){
+    const w = [];
+    if(c.people.length===0) w.push("請先在「參加的人」填上名字。");
+    if(c.noEater.length) w.push(`「${c.noEater.join("」「")}」沒有選誰有吃，沒有算進去。`);
+    return w.join(" ");
+  }
+  function renderSplitResult(){
+    const box = $("splitBox"), c = splitCalc();
+    $("sWarn").textContent = splitWarnText(c);
+    if(!c.people.length){ box.innerHTML = '<p class="empty stage-empty">在右邊填上參加的人和吃了什麼，這裡會自動算出每個人該付多少。</p>'; return; }
+    const metaBits = [`${c.people.length} 人`, `${c.counted} 筆`];
+    if(c.svc) metaBits.push(`含服務費 ${c.svc}%（小計 ${money(c.sub)}）`);
+    let h = `<div class="split-total"><div class="big">${money(c.bill)}</div><div class="meta">總金額・${metaBits.join("・")}</div></div>`;
+    h += `<table class="split-table"><thead><tr><th>人</th><th>應付</th><th>已先付</th><th>結算</th></tr></thead><tbody>`;
+    c.rows.forEach(r=>{
+      const st = c.totalPaid===0 ? `<span class="owe">要付 ${money(r.owed)}</span>` :
+                 r.bal<0 ? `<span class="owe">還要付 ${money(-r.bal)}</span>` :
+                 r.bal>0 ? `<span class="back">可拿回 ${money(r.bal)}</span>` : `<span class="even">剛好</span>`;
+      h += `<tr><td><span class="pdot" style="background:${r.p.color}"></span>${esc(r.p.name.trim())}</td><td>${money(r.owed)}</td><td>${money(r.paid)}</td><td>${st}</td></tr>`;
+    });
+    h += `</tbody></table>`;
+    if(c.totalPaid===0){
+      h += `<p class="split-note">還沒有人填「已先付」，所以上面只列出每個人該付多少。如果是某個人先付了全部，在右邊他的「已先付」填上總金額 ${money(c.bill)}，就會算出誰要給誰多少。</p>`;
+    } else if(!c.transfers){
+      const diff = c.totalPaid - c.bill;
+      h += `<p class="split-note">⚠ 大家「已先付」加起來是 ${money(c.totalPaid)}，跟總金額 ${money(c.bill)} ${diff>0 ? "多了" : "少了"} ${money(Math.abs(diff))}。請檢查右邊的「已先付」或菜的金額，對上之後就會算出誰要給誰多少。</p>`;
+    } else {
+      h += `<div><h3>怎麼給錢</h3>`;
+      if(!c.transfers.length) h += `<p class="split-note">大家剛好都付清了，不用再互相給錢。</p>`;
+      else {
+        h += `<ul class="transfers">`;
+        c.transfers.forEach(t=>{
+          h += `<li><span class="pdot" style="display:inline-block;width:12px;height:12px;border-radius:50%;background:${t.from.color}"></span><span class="who">${esc(t.from.name.trim())}</span><span class="arrow">給</span><span class="pdot" style="display:inline-block;width:12px;height:12px;border-radius:50%;background:${t.to.color}"></span><span class="who">${esc(t.to.name.trim())}</span><span class="amt">${money(t.v)}</span></li>`;
+        });
+        h += `</ul>`;
+      }
+      h += `</div>`;
+    }
+    h += `<details class="split-detail"><summary>每個人吃了什麼（明細）</summary><ul>`;
+    c.rows.forEach(r=>{
+      const parts = r.detail.map(d=> d.n>1 ? `${esc(d.label)} ${moneyExact(d.each)}（${d.n} 人分）` : `${esc(d.label)} ${moneyExact(d.each)}`);
+      h += `<li><b>${esc(r.p.name.trim())}</b>：${parts.length ? parts.join("、") : "沒有吃任何一筆"}${c.svc && parts.length ? `，再加服務費 ${c.svc}%` : ""}，合計 ${money(r.owed)}</li>`;
+    });
+    h += `</ul></details>`;
+    h += `<div class="copy-row"><button type="button" class="btn" id="sCopy">複製結果（可以貼到 LINE）</button><span class="ok" id="sCopied" aria-live="polite"></span></div>`;
+    box.innerHTML = h;
+    $("sCopy").onclick = ()=>copyText(splitText(c));
+  }
+  function splitText(c){
+    const L = [`【分帳結果】總金額 ${money(c.bill)}` + (c.svc ? `（含服務費 ${c.svc}%）` : "")];
+    c.rows.forEach(r=>{
+      let s = `${r.p.name.trim()}：應付 ${money(r.owed)}`;
+      if(c.totalPaid>0){
+        s += `，已先付 ${money(r.paid)}`;
+        if(c.transfers) s += r.bal<0 ? `，還要付 ${money(-r.bal)}` : r.bal>0 ? `，可拿回 ${money(r.bal)}` : "，剛好";
+      }
+      L.push(s);
+    });
+    if(c.transfers && c.transfers.length){
+      L.push("", "【怎麼給錢】");
+      c.transfers.forEach(t=>L.push(`${t.from.name.trim()} → ${t.to.name.trim()}　${money(t.v)}`));
+    }
+    L.push("", "【明細】");
+    c.rows.forEach(r=>{
+      L.push(`${r.p.name.trim()}：` + (r.detail.length ? r.detail.map(d=>`${d.label} ${moneyExact(d.each)}` + (d.n>1 ? `（${d.n} 人分）` : "")).join("、") : "無"));
+    });
+    return L.join("\n");
+  }
+  function copyText(t){
+    const ok = ()=>{ const e=$("sCopied"); if(!e) return; e.textContent = "已複製！"; setTimeout(()=>{ const e2=$("sCopied"); if(e2) e2.textContent=""; }, 2500); };
+    const fail = ()=>{ const e=$("sCopied"); if(e) e.textContent = "這台裝置不讓網頁自動複製，請直接截圖或手動選取文字。"; };
+    const fallback = ()=>{
+      const ta = document.createElement("textarea"); ta.value = t; ta.style.position = "fixed"; ta.style.opacity = "0";
+      document.body.appendChild(ta); ta.select();
+      let good = false;
+      try{ good = document.execCommand("copy"); }catch(e){}
+      ta.remove();
+      good ? ok() : fail();
+    };
+    // 有些瀏覽器的剪貼簿權限會一直不回應，1.5 秒沒回應就改用備用方法
+    let settled = false; const once = f=>()=>{ if(!settled){ settled = true; f(); } };
+    if(navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(t).then(once(ok), once(fallback));
+      setTimeout(once(fallback), 1500);
+    } else once(fallback)();
+  }
+  function renderSplitPeople(){
+    const ul = $("spList"); ul.innerHTML = "";
+    state.split.people.forEach((p,idx)=>{
+      const li = document.createElement("li"); li.className = "prow";
+      li.innerHTML = `<span class="grip" title="拖曳調整順序" aria-label="拖曳調整順序">⠿</span>
+        <span class="dot" aria-hidden="true" style="background:${p.color};cursor:default"></span>
+        <input type="text" placeholder="輸入名字" aria-label="第 ${idx+1} 個人的名字">
+        <span class="money"><input type="number" step="1" min="0" inputmode="decimal" aria-label="已先付金額"></span>
+        <button type="button" class="icon del" title="刪除" aria-label="刪除這個人">✕</button>`;
+      const [nm, pd] = li.querySelectorAll("input");
+      nm.value = p.name; pd.value = p.paid ? p.paid : "";
+      pd.placeholder = "0";
+      nm.oninput = ()=>{ p.name = nm.value; save(); renderSplitItems(); renderSplitResult(); };
+      pd.oninput = ()=>{ p.paid = num(pd.value); save(); renderSplitResult(); };
+      li.querySelector(".del").onclick = ()=>{
+        state.split.people.splice(idx,1);
+        state.split.items.forEach(it=>{ it.eaters = it.eaters.filter(id=>id!==p.id); });
+        save(); renderSplitPanel();
+      };
+      li.querySelector(".grip").addEventListener("pointerdown", e=>startDrag(e, li, ul, state.split.people, ()=>{ save(); renderSplitPanel(); }));
+      ul.appendChild(li);
+    });
+  }
+  function itemEachText(it){
+    const ids = new Set(state.split.people.filter(p=>p.name.trim()!=="").map(p=>p.id));
+    const n = it.eaters.filter(id=>ids.has(id)).length, amt = num(it.amount);
+    if(!amt) return {t:"", bad:false};
+    if(!n) return {t:"還沒選誰有吃", bad:true};
+    return {t: n===1 ? `1 人付 ${moneyExact(amt)}` : `${n} 人分，每人 ${moneyExact(amt/n)}`, bad:false};
+  }
+  function renderSplitItems(){
+    const ul = $("siList"); ul.innerHTML = "";
+    const people = state.split.people.filter(p=>p.name.trim()!=="");
+    state.split.items.forEach((it,idx)=>{
+      const li = document.createElement("li"); li.className = "irow";
+      li.innerHTML = `<div class="top">
+          <span class="grip" title="拖曳調整順序" aria-label="拖曳調整順序">⠿</span>
+          <input type="text" placeholder="菜名或花費" aria-label="第 ${idx+1} 筆的名稱">
+          <span class="money"><input type="number" step="1" inputmode="decimal" aria-label="金額"></span>
+          <button type="button" class="icon del" title="刪除" aria-label="刪除這一筆">✕</button>
+        </div>
+        <div class="eaters" role="group" aria-label="誰有吃"></div>`;
+      const [nm, am] = li.querySelectorAll("input");
+      nm.value = it.name; am.value = it.amount ? it.amount : ""; am.placeholder = "0";
+      const eat = li.querySelector(".eaters");
+      const each = document.createElement("span"); each.className = "each";
+      const refreshEach = ()=>{ const e = itemEachText(it); each.textContent = e.t; each.classList.toggle("bad", e.bad); };
+      nm.oninput = ()=>{ it.name = nm.value; save(); renderSplitResult(); };
+      am.oninput = ()=>{ it.amount = num(am.value); save(); refreshEach(); renderSplitResult(); };
+      if(!people.length){ const s = document.createElement("span"); s.className = "each"; s.textContent = "先在上面填參加的人"; eat.appendChild(s); }
+      else {
+        const all = document.createElement("button"); all.type = "button"; all.className = "chip all";
+        const allOn = people.every(p=>it.eaters.indexOf(p.id)>=0);
+        all.textContent = allOn ? "全部取消" : "全部都有吃";
+        all.onclick = ()=>{ it.eaters = allOn ? [] : people.map(p=>p.id); save(); renderSplitItems(); renderSplitResult(); };
+        eat.appendChild(all);
+        people.forEach(p=>{
+          const b = document.createElement("button"); b.type = "button"; b.className = "chip";
+          const on = it.eaters.indexOf(p.id)>=0;
+          b.setAttribute("aria-pressed", String(on)); b.textContent = p.name.trim();
+          if(on) b.style.background = p.color;
+          b.onclick = ()=>{
+            if(on) it.eaters = it.eaters.filter(id=>id!==p.id); else it.eaters.push(p.id);
+            save(); renderSplitItems(); renderSplitResult();
+          };
+          eat.appendChild(b);
+        });
+        eat.appendChild(each); refreshEach();
+      }
+      li.querySelector(".del").onclick = ()=>{ state.split.items.splice(idx,1); save(); renderSplitItems(); renderSplitResult(); };
+      li.querySelector(".grip").addEventListener("pointerdown", e=>startDrag(e, li, ul, state.split.items, ()=>{ save(); renderSplitItems(); renderSplitResult(); }));
+      ul.appendChild(li);
+    });
+  }
+  function renderSplitPanel(){
+    renderSplitPeople(); renderSplitItems();
+    $("spService").value = state.split.service ? state.split.service : 0;
+    renderSplitResult();
+  }
+  $("spAdd").onclick = ()=>{
+    const used = new Set(state.split.people.map(p=>p.color));
+    const color = PALETTE.find(c=>!used.has(c)) || PALETTE[state.split.people.length%PALETTE.length];
+    state.split.people.push({id:uid(), name:"", paid:0, color}); save(); renderSplitPanel();
+    const ins = $("spList").querySelectorAll('input[type=text]'); ins[ins.length-1].focus();
+  };
+  $("siAdd").onclick = ()=>{
+    const ids = state.split.people.filter(p=>p.name.trim()!=="").map(p=>p.id);
+    state.split.items.push({id:uid(), name:"", amount:0, eaters:ids}); save(); renderSplitItems(); renderSplitResult();
+    const ins = $("siList").querySelectorAll('input[type=text]'); ins[ins.length-1].focus();
+  };
+  $("spService").oninput = e=>{ state.split.service = Math.max(0, num(e.target.value)); save(); renderSplitResult(); };
+  $("sReset").onclick = ()=>{
+    if(!confirm("要把分帳恢復成範例嗎？目前填的人和金額會被取代。")) return;
+    state.split = SPLIT_SAMPLE(); save(); renderSplitPanel();
+  };
+  $("sClear").onclick = ()=>{
+    if(!confirm("要把分帳全部清空，重新開始嗎？")) return;
+    state.split = {people:[], items:[], service:0}; save(); renderSplitPanel();
   };
 
   /* ---------- 開始 ---------- */
@@ -904,21 +1274,24 @@ window.onerror = function(msg, src, line){
   function setMode(m){
     state.mode = m; save();
     document.querySelectorAll(".tabs button").forEach(b=>b.setAttribute("aria-pressed", String(b.dataset.mode===m)));
-    const boxes = {wheel:"wheelBox", lots:"lotsBox", flip:"flipBox", race:"raceBox", ladder:"ladderBox", group:"groupBox"};
+    const boxes = {wheel:"wheelBox", lots:"lotsBox", flip:"flipBox", race:"raceBox", ladder:"ladderBox", group:"groupBox", split:"splitBox"};
     Object.keys(boxes).forEach(k=>{ $(boxes[k]).hidden = k!==m; });
-    const item = isItemMode();
+    const item = isItemMode(), split = m==="split";
     $("panelItems").hidden = !item; $("panelLadder").hidden = m!=="ladder"; $("panelGroup").hidden = m!=="group";
+    $("panelSplit").hidden = !split; $("panelHistory").hidden = split;
     $("optsRow").hidden = !item;
-    $("go").textContent = {wheel:"開始轉", lots:"抽一支", flip:"重新洗牌", race:"開跑", ladder:"全部揭曉", group:"開始分組"}[m];
+    $("go").hidden = $("result").hidden = split;            // 分帳是即時計算，不需要「開始」按鈕
+    $("go").textContent = {wheel:"開始轉", lots:"抽一支", flip:"重新洗牌", race:"開跑", ladder:"全部揭曉", group:"開始分組", split:""}[m];
     const hint = {wheel:"設定好選項和占比後，按「開始轉」", lots:"設定好選項和占比後，按「抽一支」",
                   flip:"點任何一張牌把它翻開；按「重新洗牌」可以全部蓋回去重來", race:"按「開跑」，最先衝到終點的就是抽中的",
-                  ladder:"按梯子上方的名字一個一個爬，或按「全部揭曉」", group:"輸入名單和組數，按「開始分組」"}[m];
+                  ladder:"按梯子上方的名字一個一個爬，或按「全部揭曉」", group:"輸入名單和組數，按「開始分組」", split:""}[m];
     $("result").innerHTML = `<div class="meta">${hint}</div>`;
     if(m==="wheel") sizeCanvas(); else squareBoxes();
     if(m==="flip") deal();
     if(m==="race") buildLanes();
     if(m==="ladder") ladderSync();
     if(m==="group") renderGroups(state.group.last);
+    if(split) renderSplitResult();
     updateWarn();
   }
   document.querySelectorAll(".tabs button").forEach(b=>b.onclick=()=>{ if(!busy) setMode(b.dataset.mode); });
@@ -930,7 +1303,7 @@ window.onerror = function(msg, src, line){
     else if(mq && mq.addListener) mq.addListener(drawWheel);
   }catch(e){}
 
-  buildSticks(); renderList(); renderLadderPanel(); renderHistory(); setMode(state.mode||"wheel");
+  buildSticks(); renderList(); renderLadderPanel(); renderSplitPanel(); renderHistory(); setMode(state.mode||"wheel");
   if(document.fonts && document.fonts.ready) document.fonts.ready.then(drawWheel);
 })();
 </script>
