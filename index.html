@@ -98,8 +98,10 @@ h1{font-family:var(--display);font-weight:700;font-size:30px;margin:0;letter-spa
 .panel h2{font-size:18px;margin:0 0 4px;font-weight:700}
 .hint{color:var(--ink-soft);font-size:14px;margin:0 0 14px}
 .share-box{background:var(--surface-2);border-radius:12px;padding:10px 12px;margin:8px 0 12px}
-.share-box .opts{color:var(--ink);font-weight:500}
-.share-info{margin:4px 0 0 26px;font-size:13px;color:var(--ink-soft)}
+.share-q{font-weight:700;font-size:14px}
+.share-opts{display:flex;flex-wrap:wrap;gap:6px 18px;margin:8px 0 2px}
+.share-opts .opts{color:var(--ink);font-weight:500}
+.share-info{margin:6px 0 0;font-size:13px;color:var(--ink-soft)}
 .list{display:flex;flex-direction:column;gap:8px;margin:0;padding:0;list-style:none}
 .grip{width:24px;height:34px;display:grid;place-items:center;color:var(--ink-soft);cursor:grab;touch-action:none;user-select:none;font-size:18px;border-radius:6px}
 .grip:hover{background:var(--surface)}
@@ -308,7 +310,8 @@ body.drag-on{cursor:grabbing;user-select:none}
     <section class="panel" id="panelItems" aria-label="選項設定">
       <h2 id="itemsTitle">選項與占比</h2>
       <div class="share-box">
-        <label class="opts"><input type="checkbox" id="shareItems"> 轉盤、抽籤、翻牌、賽跑共用同一份選項</label>
+        <div class="share-q" id="shareQ">跟哪些玩法用同一份選項？</div>
+        <div class="share-opts" id="shareOpts" role="group" aria-labelledby="shareQ"></div>
         <p class="share-info" id="shareInfo"></p>
       </div>
       <p class="hint">「權重」數字越大，被抽中的機率越高。占比會自動換算成百分比。按住左邊的 ⠿ 上下拖曳，可以調整順序（轉盤上的排列也會跟著變）。</p>
@@ -437,21 +440,57 @@ window.onerror = function(msg, src, line){
   const ITEM_MODES = ["wheel","lots","flip","race"];
   const LADDER_MAX = 12;
 
-  let state = load() || {lists:{shared:SAMPLE()}, shareItems:true, mode:"wheel", removeAfter:false, history:[]};
+  let state = load() || {lists:{shared:SAMPLE()}, use:{wheel:"shared", lots:"shared", flip:"shared", race:"shared"}, mode:"wheel", removeAfter:false, history:[]};
   if(!MODE_NAME[state.mode]) state.mode = "wheel";
-  /* 選項清單：共用時四種玩法用 lists.shared；不共用時各用自己的 lists[玩法]。兩邊都會保留，切回來不會不見 */
-  if(!state.lists || !Array.isArray(state.lists.shared)){         // 舊版資料只有一份 items，當成共用清單
+  /* 選項清單
+     lists：所有清單。鍵是玩法名稱（wheel…）的，是那個玩法「自己的」清單；其他鍵（shared、g…）是「一起用」的清單。
+     use[玩法]：這個玩法現在用哪一份清單。幾個玩法 use 一樣，就是共用同一份選項。
+     玩法加入別人的清單時，自己原本的清單會留著；取消勾選就換回自己原本的，不會洗掉。 */
+  const copyList = a => a.map(it=>Object.assign({}, it, {id:uid(), out:false}));
+  if(!state.lists || typeof state.lists!=="object"){               // 最早的版本只有一份 items，當成大家一起用的清單
     state.lists = {shared: Array.isArray(state.items) ? state.items : SAMPLE()};
   }
   delete state.items;
-  if(typeof state.shareItems !== "boolean") state.shareItems = true;
-  ITEM_MODES.forEach(m=>{ if(state.lists[m] && !Array.isArray(state.lists[m])) delete state.lists[m]; });
-  function listKey(){ return state.shareItems || ITEM_MODES.indexOf(state.mode)<0 ? "shared" : state.mode; }
-  function ensureOwn(m){            // 第一次分開時，先複製一份共用清單給這個玩法，不必從頭打
-    if(!Array.isArray(state.lists[m])) state.lists[m] = state.lists.shared.map(it=>Object.assign({}, it, {id:uid(), out:false}));
+  Object.keys(state.lists).forEach(k=>{ if(!Array.isArray(state.lists[k])) delete state.lists[k]; });
+  if(!state.use || typeof state.use!=="object"){
+    const allShared = state.shareItems!==false && Array.isArray(state.lists.shared);   // 上一版的「全部共用」開關
+    state.use = {};
+    ITEM_MODES.forEach(m=>{ state.use[m] = allShared ? "shared" : m; });
+  }
+  delete state.shareItems;
+  ITEM_MODES.forEach(m=>{
+    if(!state.use[m] || !Array.isArray(state.lists[state.use[m]])) state.use[m] = m;
+    if(state.use[m]===m && !Array.isArray(state.lists[m]))
+      state.lists[m] = state.lists.shared ? copyList(state.lists.shared) : SAMPLE();
+  });
+  Object.keys(state.lists).forEach(k=>{                             // 沒有任何玩法在用的「一起用」清單就清掉
+    if(ITEM_MODES.indexOf(k)<0 && !ITEM_MODES.some(m=>state.use[m]===k)) delete state.lists[k];
+  });
+  function listKey(m){ m = m || state.mode; if(ITEM_MODES.indexOf(m)<0) m = "wheel"; return state.use[m]; }
+  function partners(m){ const k = state.use[m]; return ITEM_MODES.filter(x=>x!==m && state.use[x]===k); }
+  function leaveList(x){                    // x 離開現在用的清單；如果它是最後一個，清單內容就變成它自己的
+    const k = state.use[x];
+    if(k===x) return;
+    if(!ITEM_MODES.some(m=>m!==x && state.use[m]===k)){ state.lists[x] = state.lists[k]; delete state.lists[k]; }
+  }
+  function linkMode(m, x){                  // 讓 x 改用和 m 一樣的清單
+    if(state.use[m]===m){                   // m 原本用自己的：開一份「一起用」的清單，m 自己那份照樣留著
+      const g = "g" + uid();
+      state.lists[g] = state.lists[m]; state.lists[m] = copyList(state.lists[g]);
+      state.use[m] = g;
+    }
+    leaveList(x);
+    state.use[x] = state.use[m];
+  }
+  function unlinkMode(x){                   // x 換回自己原本的清單
+    const k = state.use[x];
+    if(k===x) return;
+    leaveList(x);
+    if(!Array.isArray(state.lists[x])) state.lists[x] = copyList(state.lists[k]);
+    state.use[x] = x;
   }
   Object.defineProperty(state, "items", {        // 其他程式照舊用 state.items，自動指到目前該用的那一份
-    get(){ const k = listKey(); if(k!=="shared") ensureOwn(k); return state.lists[k]; },
+    get(){ return state.lists[listKey()]; },
     set(v){ state.lists[listKey()] = v; },
     enumerable:false, configurable:true
   });
@@ -466,7 +505,7 @@ window.onerror = function(msg, src, line){
   function isItemMode(){ return ITEM_MODES.indexOf(state.mode) >= 0; }
 
   function load(){
-    try{ const s = JSON.parse(localStorage.getItem(KEY)); if(s && (Array.isArray(s.items) || (s.lists && Array.isArray(s.lists.shared)))) return s; }catch(e){}
+    try{ const s = JSON.parse(localStorage.getItem(KEY)); if(s && (Array.isArray(s.items) || (s.lists && typeof s.lists==="object"))) return s; }catch(e){}
     return null;
   }
   function save(){ try{ localStorage.setItem(KEY, JSON.stringify(state)); }catch(e){} }
@@ -1309,7 +1348,7 @@ window.onerror = function(msg, src, line){
   }
   function setBusy(b){
     busy = b;
-    document.querySelectorAll(".row input, .actions button, .tabs button, #removeAfter, .lrow input, .lrow button, .lad-name, #groupNames, #groupCount, #shareItems")
+    document.querySelectorAll(".row input, .actions button, .tabs button, #removeAfter, .lrow input, .lrow button, .lad-name, #groupNames, #groupCount, #shareOpts input")
       .forEach(el=>el.disabled=b);
     updateWarn();
   }
@@ -1350,18 +1389,27 @@ window.onerror = function(msg, src, line){
     state.items = SAMPLE(); commit();
   };
   function renderShare(){
-    const on = state.shareItems, nm = MODE_NAME[state.mode];
-    $("shareItems").checked = on;
-    $("itemsTitle").textContent = on || !isItemMode() ? "選項與占比" : `選項與占比・${nm}專用`;
-    $("shareInfo").textContent = on
-      ? "四種玩法用同一份選項，在這裡改，其他玩法也會跟著變。"
-      : `現在編輯的是「${nm}」自己的選項，不會影響其他玩法。重新勾選就會換回共用的那一份，兩邊的內容都會保留。`;
+    const m = state.mode; if(!isItemMode()) return;
+    const nm = MODE_NAME[m], with_ = partners(m), names = with_.map(x=>MODE_NAME[x]).join("、");
+    const box = $("shareOpts"); box.innerHTML = "";
+    ITEM_MODES.filter(x=>x!==m).forEach(x=>{
+      const lb = document.createElement("label"); lb.className = "opts";
+      lb.innerHTML = `<input type="checkbox"> ${MODE_NAME[x]}`;
+      const cb = lb.querySelector("input");
+      cb.dataset.mode = x; cb.checked = with_.indexOf(x)>=0; cb.disabled = busy;
+      cb.onchange = ()=>{
+        if(busy){ cb.checked = !cb.checked; return; }
+        if(cb.checked) linkMode(m, x); else unlinkMode(x);
+        save(); renderList(); setMode(m);
+      };
+      box.appendChild(lb);
+    });
+    $("itemsTitle").textContent = !with_.length ? `選項與占比・${nm}專用`
+      : with_.length===ITEM_MODES.length-1 ? "選項與占比・四種玩法共用" : `選項與占比・${nm}、${names}共用`;
+    $("shareInfo").textContent = !with_.length
+      ? `目前「${nm}」用自己的選項。勾選其他玩法，那個玩法就會改用和${nm}一樣的選項；取消勾選，它會換回自己原本的選項。`
+      : `「${nm}」和「${names}」用同一份選項，在這裡改，它們也會跟著變。取消勾選，那個玩法會換回自己原本的選項，不會被洗掉。`;
   }
-  $("shareItems").onchange = e=>{
-    if(busy){ e.target.checked = state.shareItems; return; }
-    state.shareItems = e.target.checked;
-    save(); renderList(); setMode(state.mode);
-  };
   $("clearHist").onclick =()=>{ state.history=[]; save(); renderHistory(); };
   $("removeAfter").checked = !!state.removeAfter;
   $("removeAfter").onchange = e=>{ state.removeAfter = e.target.checked; save(); };
@@ -1398,7 +1446,7 @@ window.onerror = function(msg, src, line){
     if(m==="ladder") ladderSync();
     if(m==="group") renderGroups(state.group.last);
     if(split) renderSplitResult();
-    if(item){ renderShare(); if(!state.shareItems) renderList(); }
+    if(item){ renderShare(); renderList(); }
     updateWarn();
   }
   document.querySelectorAll(".tabs button").forEach(b=>b.onclick=()=>{ if(!busy) setMode(b.dataset.mode); });
