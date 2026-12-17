@@ -102,6 +102,12 @@ h1{font-family:var(--display);font-weight:700;font-size:30px;margin:0;letter-spa
 .share-opts{display:flex;flex-wrap:wrap;gap:6px 18px;margin:8px 0 2px}
 .share-opts .opts{color:var(--ink);font-weight:500}
 .share-info{margin:6px 0 0;font-size:13px;color:var(--ink-soft)}
+.link-opt{margin-top:8px;padding-top:8px;border-top:1px dashed var(--line);font-size:14px}
+.link-opt[hidden]{display:none}
+.list.ro input[type=number]{background:transparent;border-color:transparent;color:var(--ink-soft)}
+.list.ro input[type=text]{color:var(--ink)}
+.grip.locked{cursor:default;opacity:.3}
+.grip.locked:hover{background:transparent}
 .list{display:flex;flex-direction:column;gap:8px;margin:0;padding:0;list-style:none}
 .grip{width:24px;height:34px;display:grid;place-items:center;color:var(--ink-soft);cursor:grab;touch-action:none;user-select:none;font-size:18px;border-radius:6px}
 .grip:hover{background:var(--surface)}
@@ -310,8 +316,9 @@ body.drag-on{cursor:grabbing;user-select:none}
     <section class="panel" id="panelItems" aria-label="選項設定">
       <h2 id="itemsTitle">選項與占比</h2>
       <div class="share-box">
-        <div class="share-q" id="shareQ">跟哪些玩法用同一份選項？</div>
-        <div class="share-opts" id="shareOpts" role="group" aria-labelledby="shareQ"></div>
+        <div class="share-q" id="shareQ">使用哪一份選項？</div>
+        <div class="share-opts" id="shareOpts" role="radiogroup" aria-labelledby="shareQ"></div>
+        <label class="opts link-opt" id="linkRow"><input type="checkbox" id="linkEdit"> <span id="linkText"></span></label>
         <p class="share-info" id="shareInfo"></p>
       </div>
       <p class="hint">「權重」數字越大，被抽中的機率越高。占比會自動換算成百分比。按住左邊的 ⠿ 上下拖曳，可以調整順序（轉盤上的排列也會跟著變）。</p>
@@ -440,70 +447,70 @@ window.onerror = function(msg, src, line){
   const ITEM_MODES = ["wheel","lots","flip","race"];
   const LADDER_MAX = 12;
 
-  let state = load() || {lists:{shared:SAMPLE()}, use:{wheel:"shared", lots:"shared", flip:"shared", race:"shared"}, mode:"wheel", removeAfter:false, history:[]};
+  let state = load() || {lists:{wheel:SAMPLE()}, src:{wheel:"wheel", lots:"wheel", flip:"wheel", race:"wheel"}, linked:{}, borrowOut:{}, mode:"wheel", removeAfter:false, history:[]};
   if(!MODE_NAME[state.mode]) state.mode = "wheel";
   /* 選項清單
-     lists：所有清單。鍵是玩法名稱（wheel…）的，是那個玩法「自己的」清單；其他鍵（shared、g…）是「一起用」的清單。
-     use[玩法]：這個玩法現在用哪一份清單。幾個玩法 use 一樣，就是共用同一份選項。
-     在某個玩法的頁面勾選別的玩法，就是「改用那個玩法的清單」；自己原本的清單會留著，取消勾選就換回來，不會洗掉。 */
+     lists[玩法]：每個玩法「自己的」選項，永遠留著。
+     src[玩法]：這個玩法現在用誰的選項（自己，或借用別的玩法本來的那份）。只看對方自己的，不管對方又借用誰。
+     借用時預設只能看、不能改，不會動到對方；勾選 linked[玩法]（連動修改）才可以直接改對方的選項。
+     只能看的時候，「抽中自動移出」記在 borrowOut[玩法]，也不會動到對方。 */
   const copyList = a => a.map(it=>Object.assign({}, it, {id:uid(), out:false}));
-  if(!state.lists || typeof state.lists!=="object"){               // 最早的版本只有一份 items，當成大家一起用的清單
-    state.lists = {shared: Array.isArray(state.items) ? state.items : SAMPLE()};
-  }
-  delete state.items;
-  Object.keys(state.lists).forEach(k=>{ if(!Array.isArray(state.lists[k])) delete state.lists[k]; });
-  if(!state.use || typeof state.use!=="object"){
-    const allShared = state.shareItems!==false && Array.isArray(state.lists.shared);   // 上一版的「全部共用」開關
-    state.use = {};
-    ITEM_MODES.forEach(m=>{ state.use[m] = allShared ? "shared" : m; });
-  }
-  delete state.shareItems;
-  ITEM_MODES.forEach(m=>{
-    if(!state.use[m] || !Array.isArray(state.lists[state.use[m]])) state.use[m] = m;
-    if(state.use[m]===m && !Array.isArray(state.lists[m]))
-      state.lists[m] = state.lists.shared ? copyList(state.lists.shared) : SAMPLE();
-  });
-  Object.keys(state.lists).forEach(k=>{                             // 沒有任何玩法在用的「一起用」清單就清掉
-    if(ITEM_MODES.indexOf(k)<0 && !ITEM_MODES.some(m=>state.use[m]===k)) delete state.lists[k];
-  });
-  function listKey(m){ m = m || state.mode; if(ITEM_MODES.indexOf(m)<0) m = "wheel"; return state.use[m]; }
-  function partners(m){ const k = state.use[m]; return ITEM_MODES.filter(x=>x!==m && state.use[x]===k); }
-  function leaveList(x){                    // x 離開現在用的清單；如果它是最後一個，清單內容就變成它自己的
-    const k = state.use[x];
-    if(k===x) return;
-    if(!ITEM_MODES.some(m=>m!==x && state.use[m]===k)){ state.lists[x] = state.lists[k]; delete state.lists[k]; }
-  }
-  function startGroup(x){                   // x 原本用自己的：開一份「一起用」的清單，x 自己那份另外留一份
-    if(state.use[x]!==x) return;
-    const g = "g" + uid();
-    state.lists[g] = state.lists[x]; state.lists[x] = copyList(state.lists[g]);
-    state.use[x] = g;
-  }
-  function joinList(y, k){                  // y 改用清單 k；y 現在看到的內容先存成它自己的，取消勾選時換回來
-    const old = state.use[y];
-    if(old===k) return;
-    if(old!==y){
-      if(ITEM_MODES.some(z=>z!==y && state.use[z]===old)) state.lists[y] = copyList(state.lists[old]);
-      else { state.lists[y] = state.lists[old]; delete state.lists[old]; }
+  if(!state.src || typeof state.src!=="object"){                   // 舊版資料轉換
+    const L = (state.lists && typeof state.lists==="object") ? state.lists : {};
+    const nl = {}, src = {};
+    if(state.use && typeof state.use==="object"){                   // 上一版：勾選共用（幾個玩法一組）
+      const owner = {};
+      ITEM_MODES.forEach(m=>{
+        const k = state.use[m];
+        if(k===m || !Array.isArray(L[k])){ src[m] = m; if(Array.isArray(L[m])) nl[m] = L[m]; return; }
+        if(!owner[k]){ owner[k] = m; nl[m] = L[k]; src[m] = m; }   // 一組裡排最前面的玩法，拿這一組的內容當自己的
+        else { src[m] = owner[k]; if(Array.isArray(L[m])) nl[m] = L[m]; }   // 其他玩法借用它，自己原本的照樣留著
+      });
+    } else {
+      const shared = Array.isArray(state.items) ? state.items : Array.isArray(L.shared) ? L.shared : null;
+      if(state.shareItems===false){                                 // 上上一版：共用開關關掉，各用各的
+        ITEM_MODES.forEach(m=>{ src[m] = m; nl[m] = Array.isArray(L[m]) ? L[m] : (shared ? copyList(shared) : SAMPLE()); });
+      } else {                                                      // 最早的版本或全部共用：轉盤拿這一份，其他玩法借用轉盤的
+        nl.wheel = shared || SAMPLE();
+        ITEM_MODES.forEach(m=>{ src[m] = "wheel"; if(m!=="wheel" && Array.isArray(L[m])) nl[m] = L[m]; });
+      }
     }
-    state.use[y] = k;
+    state.lists = nl; state.src = src; state.linked = {}; state.borrowOut = {};
   }
-  function linkMode(m, x){                  // 勾選 x：這頁（和原本已經勾選的玩法）一律改用 x 的內容，不會把自己的推給 x
-    if(state.use[m]===state.use[x]) return;
-    const crew = [m].concat(partners(m));
-    startGroup(x);
-    crew.forEach(y=>joinList(y, state.use[x]));
+  delete state.items; delete state.use; delete state.shareItems;
+  Object.keys(state.lists).forEach(k=>{ if(ITEM_MODES.indexOf(k)<0 || !Array.isArray(state.lists[k])) delete state.lists[k]; });
+  if(!state.linked || typeof state.linked!=="object") state.linked = {};
+  if(!state.borrowOut || typeof state.borrowOut!=="object") state.borrowOut = {};
+  ITEM_MODES.forEach(m=>{ if(ITEM_MODES.indexOf(state.src[m])<0) state.src[m] = m; });
+  function ensureOwn(x){                    // 還沒有自己的選項時，先複製一份它現在看到的，不必從頭打
+    if(Array.isArray(state.lists[x])) return;
+    const s = state.src[x];
+    const base = (s!==x && Array.isArray(state.lists[s])) ? state.lists[s]
+               : (state.lists.wheel || ITEM_MODES.map(k=>state.lists[k]).find(Array.isArray));
+    state.lists[x] = base ? copyList(base) : SAMPLE();
   }
-  function unlinkMode(m){                   // 目前這頁 m 不再跟別人共用，換回自己原本的清單
-    const k = state.use[m];
-    if(k===m) return;
-    leaveList(m);
-    if(!Array.isArray(state.lists[m])) state.lists[m] = copyList(state.lists[k]);
-    state.use[m] = m;
+  ITEM_MODES.forEach(m=>{ if(state.src[m]===m) ensureOwn(m); });
+  ITEM_MODES.forEach(m=>ensureOwn(state.src[m]));
+  function curMode(){ return ITEM_MODES.indexOf(state.mode)>=0 ? state.mode : "wheel"; }
+  function borrowing(m){ m = m || curMode(); return state.src[m]!==m; }
+  function readOnly(){ const m = curMode(); return borrowing(m) && !state.linked[m]; }
+  function borrowers(x){ return ITEM_MODES.filter(m=>m!==x && state.src[m]===x); }
+  const viewCache = {};                     // 只能看的借用畫面：複製對方的選項，另外記自己的「已抽出」
+  function borrowView(m, x){
+    const src = state.lists[x], sig = src.map(i=>i.id+"|"+i.name+"|"+i.weight+"|"+i.color).join("\n");
+    let c = viewCache[m];
+    if(!c || c.src!==src || c.sig!==sig){
+      const outs = new Set(state.borrowOut[m] || []);
+      c = viewCache[m] = {src, sig, arr: src.map(it=>Object.assign({}, it, {out: outs.has(it.id)}))};
+    }
+    return c.arr;
   }
   Object.defineProperty(state, "items", {        // 其他程式照舊用 state.items，自動指到目前該用的那一份
-    get(){ return state.lists[listKey()]; },
-    set(v){ state.lists[listKey()] = v; },
+    get(){
+      const m = curMode(), x = state.src[m]; ensureOwn(x);
+      return (x===m || state.linked[m]) ? state.lists[x] : borrowView(m, x);
+    },
+    set(v){ if(readOnly()) return; const m = curMode(); state.lists[state.src[m]] = v; },
     enumerable:false, configurable:true
   });
   if(!Array.isArray(state.history)) state.history = [];
@@ -520,7 +527,13 @@ window.onerror = function(msg, src, line){
     try{ const s = JSON.parse(localStorage.getItem(KEY)); if(s && (Array.isArray(s.items) || (s.lists && typeof s.lists==="object"))) return s; }catch(e){}
     return null;
   }
-  function save(){ try{ localStorage.setItem(KEY, JSON.stringify(state)); }catch(e){} }
+  function save(){
+    ITEM_MODES.forEach(m=>{                 // 只能看的借用畫面：把自己的「已抽出」記下來
+      const c = viewCache[m];
+      if(c && borrowing(m) && !state.linked[m] && c.src===state.lists[state.src[m]]) state.borrowOut[m] = c.arr.filter(i=>i.out).map(i=>i.id);
+    });
+    try{ localStorage.setItem(KEY, JSON.stringify(state)); }catch(e){}
+  }
 
   const $ = id => document.getElementById(id);
   const list=$("list"), warn=$("warn"), canvas=$("wheel"), ctx=canvas.getContext("2d");
@@ -533,6 +546,7 @@ window.onerror = function(msg, src, line){
   function renderList(){
     const t = total();
     list.innerHTML = "";
+    list.classList.toggle("ro", isItemMode() && readOnly());
     state.items.forEach((it,idx)=>{
       const li = document.createElement("li");
       li.className = "row" + (it.out ? " out" : "");
@@ -551,18 +565,20 @@ window.onerror = function(msg, src, line){
         <span class="bar" style="width:${pct}%;background:${it.color}"></span>`;
       const [dot,name,weight] = li.querySelectorAll("button.dot, input");
       name.value = it.name; weight.value = it.weight;
-      name.disabled = weight.disabled = busy;
-      dot.onclick = ()=>{ if(busy) return; const i=PALETTE.indexOf(it.color); it.color=PALETTE[(i+1)%PALETTE.length]; commit(); };
+      const ro = readOnly();
+      name.disabled = weight.disabled = busy || ro;
+      if(ro){ dot.disabled = true; li.querySelector(".grip").classList.add("locked"); if(!it.out) li.querySelector(".icon").hidden = true; }
+      dot.onclick = ()=>{ if(busy || ro) return; const i=PALETTE.indexOf(it.color); it.color=PALETTE[(i+1)%PALETTE.length]; commit(); };
       name.oninput = ()=>{ it.name = name.value; commit(false); };
       weight.oninput = ()=>{ const v=parseFloat(weight.value); it.weight = isFinite(v)&&v>0 ? v : 0; commit(false); };
       weight.onblur = ()=>{ weight.value = it.weight; };
       const btn = li.querySelector(".icon");
       btn.onclick = ()=>{
         if(busy) return;
-        if(it.out){ it.out=false; } else { state.items.splice(idx,1); }
+        if(it.out){ it.out=false; } else { if(ro) return; state.items.splice(idx,1); }
         commit();
       };
-      li.querySelector(".grip").addEventListener("pointerdown", e=>startDrag(e, li, list, state.items, commit));
+      li.querySelector(".grip").addEventListener("pointerdown", e=>{ if(!ro) startDrag(e, li, list, state.items, commit); });
       list.appendChild(li);
     });
     updateWarn();
@@ -640,6 +656,8 @@ window.onerror = function(msg, src, line){
     $("gWarn").textContent = gn<2 ? "分組至少要 2 個人。" :
                              !(gk>=2) ? "組數至少要 2 組。" :
                              gk>gn ? `只有 ${gn} 個人，最多只能分成 ${gn} 組。` : "";
+    const ro = isItemMode() && readOnly();   // 借用別人的選項、沒開連動修改：不能新增、刪除、改內容
+    ["add","equal","reset"].forEach(id=>{ $(id).disabled = busy || ro; });
     const go = $("go"), m = state.mode;
     if(m==="ladder"){
       const allDone = !!ladder && ladder.n>=2 && ladder.done.every(Boolean);
@@ -1360,7 +1378,7 @@ window.onerror = function(msg, src, line){
   }
   function setBusy(b){
     busy = b;
-    document.querySelectorAll(".row input, .actions button, .tabs button, #removeAfter, .lrow input, .lrow button, .lad-name, #groupNames, #groupCount, #shareOpts input")
+    document.querySelectorAll(".row input, .actions button, .tabs button, #removeAfter, .lrow input, .lrow button, .lad-name, #groupNames, #groupCount, #shareOpts input, #linkEdit")
       .forEach(el=>el.disabled=b);
     updateWarn();
   }
@@ -1402,26 +1420,43 @@ window.onerror = function(msg, src, line){
   };
   function renderShare(){
     const m = state.mode; if(!isItemMode()) return;
-    const nm = MODE_NAME[m], with_ = partners(m), names = with_.map(x=>MODE_NAME[x]).join("、");
+    const nm = MODE_NAME[m], x = state.src[m], xn = MODE_NAME[x];
     const box = $("shareOpts"); box.innerHTML = "";
-    ITEM_MODES.filter(x=>x!==m).forEach(x=>{
+    [m].concat(ITEM_MODES.filter(k=>k!==m)).forEach(k=>{
       const lb = document.createElement("label"); lb.className = "opts";
-      lb.innerHTML = `<input type="checkbox"> ${MODE_NAME[x]}`;
-      const cb = lb.querySelector("input");
-      cb.dataset.mode = x; cb.checked = with_.indexOf(x)>=0; cb.disabled = busy;
-      cb.onchange = ()=>{
-        if(busy){ cb.checked = !cb.checked; return; }
-        if(cb.checked) linkMode(m, x); else unlinkMode(m);
-        save(); renderList(); setMode(m);
+      lb.innerHTML = `<input type="radio" name="srcPick"> ${k===m ? "自己的" : MODE_NAME[k]+"的"}`;
+      const rb = lb.querySelector("input");
+      rb.dataset.mode = k; rb.checked = x===k; rb.disabled = busy;
+      rb.onchange = ()=>{
+        if(busy || !rb.checked) return;
+        if(k===m) ensureOwnFromView(m);
+        else ensureOwn(k);
+        state.src[m] = k; state.linked[m] = false; state.borrowOut[m] = []; delete viewCache[m];
+        save(); setMode(m);
       };
       box.appendChild(lb);
     });
-    $("itemsTitle").textContent = !with_.length ? `選項與占比・${nm}專用`
-      : with_.length===ITEM_MODES.length-1 ? "選項與占比・四種玩法共用" : `選項與占比・${nm}、${names}共用`;
-    $("shareInfo").textContent = !with_.length
-      ? `目前「${nm}」用自己的選項。勾選某個玩法，${nm}就會改用那個玩法的選項；之後取消勾選，會換回${nm}自己原本的選項，不會被洗掉。`
-      : `「${nm}」現在和「${names}」用同一份選項，在這裡改，它們也會跟著變。再勾其他玩法，就會一起改用那個玩法的選項。取消勾選，${nm}就換回自己原本的選項，不會被洗掉。`;
+    const bw = borrowers(m).map(k=>MODE_NAME[k]).join("、");
+    const linkRow = $("linkRow"), linkEdit = $("linkEdit");
+    linkRow.hidden = x===m;
+    linkEdit.checked = !!state.linked[m]; linkEdit.disabled = busy;
+    $("linkText").textContent = `連動修改：在這裡也可以改${xn}的選項（${xn}那邊會一起變）`;
+    $("itemsTitle").textContent = x===m ? "選項與占比" : `選項與占比・借用${xn}的`;
+    $("shareInfo").textContent = x===m
+      ? `「${nm}」正在用自己的選項。` + (bw ? `${bw}正在借用這一份，在這裡修改，它們也會看到新的內容。` : "選擇別的玩法，就會改用那個玩法本來的選項；選回「自己的」，就換回原本的內容，不會被洗掉。")
+      : state.linked[m]
+        ? `正在借用「${xn}」本來的選項，而且開了連動修改：在這裡修改，${xn}的選項也會一起變；抽中自動移出也會記在${xn}那邊。選回「自己的」，就換回${nm}原本的選項。`
+        : `正在借用「${xn}」本來的選項，這裡只能看、不能改，抽中自動移出也不會影響${xn}。想修改，請到${xn}頁，或勾選下面的「連動修改」。選回「自己的」，就換回${nm}原本的選項。`;
   }
+  function ensureOwnFromView(m){            // 第一次選「自己的」：先複製目前看到的那一份
+    if(!Array.isArray(state.lists[m])) state.lists[m] = copyList(state.items.map(it=>Object.assign({}, it)));
+  }
+  $("linkEdit").onchange = e=>{
+    const m = state.mode;
+    if(busy || !isItemMode()){ e.target.checked = !!state.linked[m]; return; }
+    state.linked[m] = e.target.checked; state.borrowOut[m] = []; delete viewCache[m];
+    save(); setMode(m);
+  };
   $("clearHist").onclick =()=>{ state.history=[]; save(); renderHistory(); };
   $("removeAfter").checked = !!state.removeAfter;
   $("removeAfter").onchange = e=>{ state.removeAfter = e.target.checked; save(); };
