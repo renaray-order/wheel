@@ -14,6 +14,7 @@
   --bg:#ECEFF1; --surface:#FFFFFF; --surface-2:#F5F7F8; --line:#D5DBDF;
   --ink:#2B3036; --ink-soft:#6A737C; --accent:#3E5C66; --accent-ink:#FFFFFF;
   --danger:#A55B5B; --pointer:#2B3036; --shadow:0 1px 2px rgba(30,40,50,.08),0 6px 20px rgba(30,40,50,.06);
+  --in-bg:#E2F0E6; --in-ink:#2E6B45; --out-bg:#F6E4E4; --out-ink:#9A4646;
 }
 @media (prefers-color-scheme: dark){
   :root:not([data-theme="light"]){
@@ -21,6 +22,7 @@
     --bg:#1B1E22; --surface:#252A30; --surface-2:#2D333A; --line:#3B424A;
     --ink:#E9E7E4; --ink-soft:#A3ABB3; --accent:#8FB3BE; --accent-ink:#14181C;
     --danger:#D69494; --pointer:#E9E7E4; --shadow:0 1px 2px rgba(0,0,0,.3);
+    --in-bg:#24402E; --in-ink:#9FD3AE; --out-bg:#4A2C2C; --out-ink:#EBB0B0;
   }
 }
 :root[data-theme="dark"]{
@@ -28,6 +30,7 @@
   --bg:#1B1E22; --surface:#252A30; --surface-2:#2D333A; --line:#3B424A;
   --ink:#E9E7E4; --ink-soft:#A3ABB3; --accent:#8FB3BE; --accent-ink:#14181C;
   --danger:#D69494; --pointer:#E9E7E4; --shadow:0 1px 2px rgba(0,0,0,.3);
+    --in-bg:#24402E; --in-ink:#9FD3AE; --out-bg:#4A2C2C; --out-ink:#EBB0B0;
 }
 *,*::before,*::after{box-sizing:inherit}
 [hidden]{display:none!important}
@@ -187,24 +190,39 @@ body.drag-on{cursor:grabbing;user-select:none}
 
 /* 分帳 */
 .split-box{width:100%;display:flex;flex-direction:column;gap:16px}
-.split-total{text-align:center}
-.split-total .big{font-family:var(--display);font-weight:700;font-size:34px;line-height:1.2}
-.split-total .meta{color:var(--ink-soft);font-size:14px}
-.split-table{width:100%;border-collapse:collapse;font-size:15px}
-.split-table th{font-size:13px;font-weight:500;color:var(--ink-soft);text-align:right;padding:0 8px 6px;border-bottom:1px solid var(--line)}
-.split-table th:first-child,.split-table td:first-child{text-align:left}
-.split-table td{padding:9px 8px;border-bottom:1px solid var(--line);text-align:right;font-variant-numeric:tabular-nums;vertical-align:middle}
-.split-table td:first-child{font-weight:700;word-break:break-all}
-.split-table .pdot{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:6px;vertical-align:-1px}
-.split-table .owe{color:var(--danger);font-weight:700}
-.split-table .back{color:var(--accent);font-weight:700}
-.split-table .even{color:var(--ink-soft)}
-.split-box h3{font-size:16px;margin:0 0 8px}
-.transfers{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
-.transfers li{display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:var(--surface-2);border-radius:12px;padding:10px 14px;font-size:16px}
-.transfers .who{font-weight:700}
-.transfers .arrow{color:var(--ink-soft)}
-.transfers .amt{margin-left:auto;font-family:var(--display);font-weight:700;font-size:19px;font-variant-numeric:tabular-nums}
+.split-box{gap:12px}
+.sp-hero,.sp-card,.sp-transfer{border:1px solid var(--line);border-radius:16px;background:var(--surface)}
+.sp-hero{padding:16px 18px}
+.sp-cap{font-size:13px;color:var(--ink-soft)}
+.sp-total{font-family:var(--display);font-weight:700;font-size:38px;line-height:1.15;font-variant-numeric:tabular-nums}
+.sp-break{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 6px;font-size:14px;color:var(--ink-soft);margin-top:2px;font-variant-numeric:tabular-nums}
+.sp-break .plus{margin:0 2px}
+.sp-count{margin-left:auto;font-size:13px}
+.sp-bar{display:flex;gap:2px;height:10px;border-radius:999px;overflow:hidden;margin:14px 0 8px}
+.sp-legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;color:var(--ink-soft)}
+.sp-legend i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px}
+.sp-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px}
+.sp-card{padding:14px 16px;display:flex;flex-direction:column}
+.sp-top{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:8px}
+.sp-av{width:34px;height:34px;border-radius:50%;display:inline-grid;place-items:center;flex:none;
+  font-family:var(--display);font-weight:700;font-size:15px;color:#2B3036}
+.sp-av.sm{width:28px;height:28px;font-size:13px}
+.sp-name{font-weight:700;word-break:break-all}
+.sp-pill{margin-left:auto;font-size:12px;font-weight:700;padding:3px 10px;border-radius:999px;white-space:nowrap}
+.sp-pill.in{background:var(--in-bg);color:var(--in-ink)}
+.sp-pill.out{background:var(--out-bg);color:var(--out-ink)}
+.sp-pill.even{background:var(--surface-2);color:var(--ink-soft)}
+.sp-amt{font-family:var(--display);font-weight:700;font-size:28px;line-height:1.2;font-variant-numeric:tabular-nums}
+.sp-sub{font-size:13px;color:var(--ink-soft);font-variant-numeric:tabular-nums}
+.sp-sub{margin-bottom:10px}
+.sp-paid{margin-top:auto;padding-top:8px;border-top:1px dashed var(--line);font-size:13px;color:var(--ink-soft);font-variant-numeric:tabular-nums}
+.sp-transfer{padding:14px 16px}
+.sp-head{font-weight:700;font-size:16px;margin-bottom:10px}
+.sp-transfer ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
+.sp-transfer li{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:16px}
+.sp-transfer .who{font-weight:700}
+.sp-transfer .arrow{color:var(--ink-soft);font-size:20px;margin:0 2px}
+.sp-transfer .amt{margin-left:auto;font-family:var(--display);font-weight:700;font-size:20px;font-variant-numeric:tabular-nums}
 .split-note{background:var(--surface-2);border-radius:12px;padding:10px 14px;color:var(--ink-soft);font-size:14px;margin:0}
 .split-detail summary{cursor:pointer;font-weight:700;font-size:15px}
 .split-detail ul{margin:8px 0 0;padding-left:1.2em;font-size:14px;color:var(--ink-soft)}
@@ -327,7 +345,7 @@ body.drag-on{cursor:grabbing;user-select:none}
 
     <section class="panel" id="panelSplit" aria-label="分帳設定" hidden>
       <h2>分帳設定</h2>
-      <p class="hint">先填「參加的人」，誰已經先付錢就把金額填在「已先付」。再把每一道菜（或每一筆花費）填進「吃了什麼」，點名字選「誰有吃」，那一筆就由有吃的人平分。左邊會自動算出每個人該付多少、誰要給誰多少錢。要打折可以把金額填成負的（例如 -100）。按住 ⠿ 可以拖曳調整順序。</p>
+      <p class="hint">先填「參加的人」，誰已經先付錢就把金額填在「已先付」。再把每一道菜（或每一筆花費）填進「吃了什麼」，點名字選「誰有吃」，那一筆就由有吃的人平分。左邊會自動算出每個人的應付金額和轉帳建議。要打折可以把金額填成負的（例如 -100）。按住 ⠿ 可以拖曳調整順序。</p>
       <h3 class="sub">參加的人</h3>
       <div class="shead" aria-hidden="true"><span></span><span></span><span>名字</span><span>已先付</span><span></span></div>
       <ul class="list" id="spList"></ul>
@@ -978,8 +996,8 @@ window.onerror = function(msg, src, line){
     const people = S.people.filter(p=>p.name.trim()!=="");
     const ids = new Set(people.map(p=>p.id));
     const svc = num(S.service) > 0 ? num(S.service) : 0, rate = 1 + svc/100;
-    const raw = {}, detail = {};
-    people.forEach(p=>{ raw[p.id] = 0; detail[p.id] = []; });
+    const raw = {}, rawFood = {}, detail = {};
+    people.forEach(p=>{ raw[p.id] = 0; rawFood[p.id] = 0; detail[p.id] = []; });
     let sub = 0, counted = 0;
     const noEater = [];
     S.items.forEach(it=>{
@@ -989,13 +1007,14 @@ window.onerror = function(msg, src, line){
       if(!eaters.length){ noEater.push(label); return; }
       sub += amt; counted++;
       const each = amt/eaters.length;
-      eaters.forEach(id=>{ raw[id] += each*rate; detail[id].push({label, each, n:eaters.length}); });
+      eaters.forEach(id=>{ raw[id] += each*rate; rawFood[id] += each; detail[id].push({label, each, n:eaters.length}); });
     });
-    const bill = Math.round(sub*rate);
+    const bill = Math.round(sub*rate), foodTotal = Math.round(sub), svcTotal = bill - foodTotal;
     const owed = allocate(bill, people.map(p=>raw[p.id]));
+    const food = allocate(foodTotal, people.map(p=>rawFood[p.id]));   // 每人的餐點金額，加總剛好等於餐點小計
     const paid = people.map(p=>Math.round(num(p.paid)));
     const totalPaid = paid.reduce((a,b)=>a+b, 0);
-    const rows = people.map((p,i)=>({p, owed:owed[i], paid:paid[i], bal:paid[i]-owed[i], detail:detail[p.id]}));
+    const rows = people.map((p,i)=>({p, owed:owed[i], food:food[i], fee:owed[i]-food[i], paid:paid[i], bal:paid[i]-owed[i], detail:detail[p.id]}));
     // 誰給誰：欠最多的先給拿回最多的
     let transfers = null;
     if(totalPaid === bill && totalPaid > 0){
@@ -1011,7 +1030,7 @@ window.onerror = function(msg, src, line){
         if(cred[j].v===0) j++;
       }
     }
-    return {people, rows, bill, sub, svc, totalPaid, transfers, noEater, counted};
+    return {people, rows, bill, sub, svc, foodTotal, svcTotal, totalPaid, transfers, noEater, counted};
   }
   function splitWarnText(c){
     const w = [];
@@ -1023,29 +1042,44 @@ window.onerror = function(msg, src, line){
     const box = $("splitBox"), c = splitCalc();
     $("sWarn").textContent = splitWarnText(c);
     if(!c.people.length){ box.innerHTML = '<p class="empty stage-empty">在右邊填上參加的人和吃了什麼，這裡會自動算出每個人該付多少。</p>'; return; }
-    const metaBits = [`${c.people.length} 人`, `${c.counted} 筆`];
-    if(c.svc) metaBits.push(`含服務費 ${c.svc}%（小計 ${money(c.sub)}）`);
-    let h = `<div class="split-total"><div class="big">${money(c.bill)}</div><div class="meta">總金額・${metaBits.join("・")}</div></div>`;
-    h += `<table class="split-table"><thead><tr><th>人</th><th>應付</th><th>已先付</th><th>結算</th></tr></thead><tbody>`;
+    const av = (p, cls)=>{ const ch = Array.from(p.name.trim()); return `<span class="sp-av${cls ? " "+cls : ""}" aria-hidden="true" style="background:${p.color}">${esc(ch[ch.length-1] || "")}</span>`; };
+    // 最上面：應付總額＋比例條
+    let h = `<div class="sp-hero"><div class="sp-cap">應付總額</div><div class="sp-total">${money(c.bill)}</div>`;
+    h += `<div class="sp-break">餐點小計 ${money(c.foodTotal)}` + (c.svc ? `<span class="plus">＋</span>服務費 ${c.svc}%　${money(c.svcTotal)}` : "") + `<span class="sp-count">${c.people.length} 人・${c.counted} 筆</span></div>`;
+    const pos = c.rows.filter(r=>r.owed>0);
+    if(c.bill>0 && pos.length){
+      h += `<div class="sp-bar" aria-hidden="true">` + pos.map(r=>`<span style="flex:${r.owed};background:${r.p.color}"></span>`).join("") + `</div>`;
+      h += `<div class="sp-legend">` + pos.map(r=>`<span><i style="background:${r.p.color}"></i>${esc(r.p.name.trim())} ${Math.round(r.owed/c.bill*100)}%</span>`).join("") + `</div>`;
+    }
+    h += `</div>`;
+    // 每人一張卡片
+    const settled = !!c.transfers;
+    h += `<div class="sp-grid">`;
     c.rows.forEach(r=>{
-      const st = c.totalPaid===0 ? `<span class="owe">要付 ${money(r.owed)}</span>` :
-                 r.bal<0 ? `<span class="owe">還要付 ${money(-r.bal)}</span>` :
-                 r.bal>0 ? `<span class="back">可拿回 ${money(r.bal)}</span>` : `<span class="even">剛好</span>`;
-      h += `<tr><td><span class="pdot" style="background:${r.p.color}"></span>${esc(r.p.name.trim())}</td><td>${money(r.owed)}</td><td>${money(r.paid)}</td><td>${st}</td></tr>`;
+      const pill = !settled ? "" :
+                   r.bal>0 ? `<span class="sp-pill in">可收回 ${money(r.bal)}</span>` :
+                   r.bal<0 ? `<span class="sp-pill out">需支付 ${money(-r.bal)}</span>` : `<span class="sp-pill even">已結清</span>`;
+      h += `<div class="sp-card" data-name="${esc(r.p.name.trim())}">
+        <div class="sp-top">${av(r.p)}<span class="sp-name">${esc(r.p.name.trim())}</span>${pill}</div>
+        <div class="sp-cap">應付</div><div class="sp-amt">${money(r.owed)}</div>
+        <div class="sp-sub">餐點 ${money(r.food)}${c.svc ? `　服務費 ${money(r.fee)}` : ""}</div>
+        <div class="sp-paid">已先付 ${r.paid ? money(r.paid) : "$0"}</div>
+      </div>`;
     });
-    h += `</tbody></table>`;
+    h += `</div>`;
+    // 轉帳建議
     if(c.totalPaid===0){
-      h += `<p class="split-note">還沒有人填「已先付」，所以上面只列出每個人該付多少。如果是某個人先付了全部，在右邊他的「已先付」填上總金額 ${money(c.bill)}，就會算出誰要給誰多少。</p>`;
-    } else if(!c.transfers){
+      h += `<p class="split-note">還沒有人填「已先付」，所以上面只列出每個人的應付金額。如果是某個人先付了全部，在右邊他的「已先付」填上應付總額 ${money(c.bill)}，就會算出轉帳建議。</p>`;
+    } else if(!settled){
       const diff = c.totalPaid - c.bill;
-      h += `<p class="split-note">⚠ 大家「已先付」加起來是 ${money(c.totalPaid)}，跟總金額 ${money(c.bill)} ${diff>0 ? "多了" : "少了"} ${money(Math.abs(diff))}。請檢查右邊的「已先付」或菜的金額，對上之後就會算出誰要給誰多少。</p>`;
+      h += `<p class="split-note">⚠ 大家「已先付」加起來是 ${money(c.totalPaid)}，跟應付總額 ${money(c.bill)} ${diff>0 ? "多了" : "少了"} ${money(Math.abs(diff))}。請檢查右邊的「已先付」或餐點金額，對上之後就會算出轉帳建議。</p>`;
     } else {
-      h += `<div><h3>怎麼給錢</h3>`;
-      if(!c.transfers.length) h += `<p class="split-note">大家剛好都付清了，不用再互相給錢。</p>`;
+      h += `<div class="sp-transfer"><div class="sp-head">⇄ 轉帳建議</div>`;
+      if(!c.transfers.length) h += `<p class="split-note">大家剛好都付清了，不用再互相轉帳。</p>`;
       else {
-        h += `<ul class="transfers">`;
+        h += `<ul>`;
         c.transfers.forEach(t=>{
-          h += `<li><span class="pdot" style="display:inline-block;width:12px;height:12px;border-radius:50%;background:${t.from.color}"></span><span class="who">${esc(t.from.name.trim())}</span><span class="arrow">給</span><span class="pdot" style="display:inline-block;width:12px;height:12px;border-radius:50%;background:${t.to.color}"></span><span class="who">${esc(t.to.name.trim())}</span><span class="amt">${money(t.v)}</span></li>`;
+          h += `<li>${av(t.from,"sm")}<span class="who">${esc(t.from.name.trim())}</span><span class="arrow" aria-label="轉給">→</span>${av(t.to,"sm")}<span class="who">${esc(t.to.name.trim())}</span><span class="amt">${money(t.v)}</span></li>`;
         });
         h += `</ul>`;
       }
@@ -1054,7 +1088,7 @@ window.onerror = function(msg, src, line){
     h += `<details class="split-detail"><summary>每個人吃了什麼（明細）</summary><ul>`;
     c.rows.forEach(r=>{
       const parts = r.detail.map(d=> d.n>1 ? `${esc(d.label)} ${moneyExact(d.each)}（${d.n} 人分）` : `${esc(d.label)} ${moneyExact(d.each)}`);
-      h += `<li><b>${esc(r.p.name.trim())}</b>：${parts.length ? parts.join("、") : "沒有吃任何一筆"}${c.svc && parts.length ? `，再加服務費 ${c.svc}%` : ""}，合計 ${money(r.owed)}</li>`;
+      h += `<li><b>${esc(r.p.name.trim())}</b>：${parts.length ? parts.join("、") : "沒有吃任何一筆"}${c.svc && parts.length ? `，加服務費 ${money(r.fee)}` : ""}，應付 ${money(r.owed)}</li>`;
     });
     h += `</ul></details>`;
     h += `<div class="copy-row"><button type="button" class="btn" id="sCopy">複製結果（可以貼到 LINE）</button><span class="ok" id="sCopied" aria-live="polite"></span></div>`;
@@ -1062,17 +1096,19 @@ window.onerror = function(msg, src, line){
     $("sCopy").onclick = ()=>copyText(splitText(c));
   }
   function splitText(c){
-    const L = [`【分帳結果】總金額 ${money(c.bill)}` + (c.svc ? `（含服務費 ${c.svc}%）` : "")];
+    const L = [`【分帳結果】應付總額 ${money(c.bill)}`];
+    L.push(`餐點小計 ${money(c.foodTotal)}` + (c.svc ? `＋服務費 ${c.svc}% ${money(c.svcTotal)}` : ""), "");
     c.rows.forEach(r=>{
       let s = `${r.p.name.trim()}：應付 ${money(r.owed)}`;
+      if(c.svc) s += `（餐點 ${money(r.food)}＋服務費 ${money(r.fee)}）`;
       if(c.totalPaid>0){
         s += `，已先付 ${money(r.paid)}`;
-        if(c.transfers) s += r.bal<0 ? `，還要付 ${money(-r.bal)}` : r.bal>0 ? `，可拿回 ${money(r.bal)}` : "，剛好";
+        if(c.transfers) s += r.bal<0 ? `，需支付 ${money(-r.bal)}` : r.bal>0 ? `，可收回 ${money(r.bal)}` : "，已結清";
       }
       L.push(s);
     });
     if(c.transfers && c.transfers.length){
-      L.push("", "【怎麼給錢】");
+      L.push("", "【轉帳建議】");
       c.transfers.forEach(t=>L.push(`${t.from.name.trim()} → ${t.to.name.trim()}　${money(t.v)}`));
     }
     L.push("", "【明細】");
