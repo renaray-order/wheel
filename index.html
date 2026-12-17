@@ -97,6 +97,9 @@ h1{font-family:var(--display);font-weight:700;font-size:30px;margin:0;letter-spa
 .panel{background:var(--surface);border-radius:20px;box-shadow:var(--shadow);padding:20px}
 .panel h2{font-size:18px;margin:0 0 4px;font-weight:700}
 .hint{color:var(--ink-soft);font-size:14px;margin:0 0 14px}
+.share-box{background:var(--surface-2);border-radius:12px;padding:10px 12px;margin:8px 0 12px}
+.share-box .opts{color:var(--ink);font-weight:500}
+.share-info{margin:4px 0 0 26px;font-size:13px;color:var(--ink-soft)}
 .list{display:flex;flex-direction:column;gap:8px;margin:0;padding:0;list-style:none}
 .grip{width:24px;height:34px;display:grid;place-items:center;color:var(--ink-soft);cursor:grab;touch-action:none;user-select:none;font-size:18px;border-radius:6px}
 .grip:hover{background:var(--surface)}
@@ -117,6 +120,13 @@ body.drag-on{cursor:grabbing;user-select:none}
 .head-row{display:grid;grid-template-columns:24px 22px minmax(0,1fr) 74px 54px 34px;gap:8px;padding:0 10px 6px;
   font-size:13px;color:var(--ink-soft)}
 .head-row span:nth-child(4),.head-row span:nth-child(5){text-align:right}
+@media (max-width:480px){              /* 手機：縮窄權重、占比欄，讓選項名稱看得完整 */
+  .row,.head-row{grid-template-columns:20px 18px minmax(0,1fr) 52px 44px 28px;gap:5px}
+  .row{padding:8px 6px}.head-row{padding:0 6px 6px}
+  .row .grip{width:20px}.row .icon{width:28px}
+  .row input[type=text]{padding:6px 4px}
+  .row input[type=number]{padding:6px 4px}
+}
 .actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
 .btn{border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:8px 14px;font-weight:500}
 .btn:hover{border-color:var(--accent)}
@@ -247,6 +257,9 @@ body.drag-on{cursor:grabbing;user-select:none}
 .chip.all{border-style:dashed}
 .eaters .each{margin-left:auto;font-size:13px;color:var(--ink-soft);font-variant-numeric:tabular-nums}
 .eaters .each.bad{color:var(--danger)}
+.prow .pall{grid-column:3/-1;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.prow .pall[hidden]{display:none}
+.prow .pall .each{font-size:13px;color:var(--ink-soft);font-variant-numeric:tabular-nums}
 
 @media (prefers-reduced-motion: reduce){
   .tube.shake{animation:none}
@@ -293,8 +306,12 @@ body.drag-on{cursor:grabbing;user-select:none}
 
     <div class="side">
     <section class="panel" id="panelItems" aria-label="選項設定">
-      <h2>選項與占比</h2>
-      <p class="hint">轉盤、抽籤、翻牌、賽跑共用這份選項。「權重」數字越大，被抽中的機率越高。占比會自動換算成百分比。按住左邊的 ⠿ 上下拖曳，可以調整順序（轉盤上的排列也會跟著變）。</p>
+      <h2 id="itemsTitle">選項與占比</h2>
+      <div class="share-box">
+        <label class="opts"><input type="checkbox" id="shareItems"> 轉盤、抽籤、翻牌、賽跑共用同一份選項</label>
+        <p class="share-info" id="shareInfo"></p>
+      </div>
+      <p class="hint">「權重」數字越大，被抽中的機率越高。占比會自動換算成百分比。按住左邊的 ⠿ 上下拖曳，可以調整順序（轉盤上的排列也會跟著變）。</p>
       <div class="head-row" aria-hidden="true"><span></span><span></span><span>選項</span><span>權重</span><span>占比</span><span></span></div>
       <ul class="list" id="list"></ul>
       <p class="warn" id="warn"></p>
@@ -420,8 +437,24 @@ window.onerror = function(msg, src, line){
   const ITEM_MODES = ["wheel","lots","flip","race"];
   const LADDER_MAX = 12;
 
-  let state = load() || {items:SAMPLE(), mode:"wheel", removeAfter:false, history:[]};
+  let state = load() || {lists:{shared:SAMPLE()}, shareItems:true, mode:"wheel", removeAfter:false, history:[]};
   if(!MODE_NAME[state.mode]) state.mode = "wheel";
+  /* 選項清單：共用時四種玩法用 lists.shared；不共用時各用自己的 lists[玩法]。兩邊都會保留，切回來不會不見 */
+  if(!state.lists || !Array.isArray(state.lists.shared)){         // 舊版資料只有一份 items，當成共用清單
+    state.lists = {shared: Array.isArray(state.items) ? state.items : SAMPLE()};
+  }
+  delete state.items;
+  if(typeof state.shareItems !== "boolean") state.shareItems = true;
+  ITEM_MODES.forEach(m=>{ if(state.lists[m] && !Array.isArray(state.lists[m])) delete state.lists[m]; });
+  function listKey(){ return state.shareItems || ITEM_MODES.indexOf(state.mode)<0 ? "shared" : state.mode; }
+  function ensureOwn(m){            // 第一次分開時，先複製一份共用清單給這個玩法，不必從頭打
+    if(!Array.isArray(state.lists[m])) state.lists[m] = state.lists.shared.map(it=>Object.assign({}, it, {id:uid(), out:false}));
+  }
+  Object.defineProperty(state, "items", {        // 其他程式照舊用 state.items，自動指到目前該用的那一份
+    get(){ const k = listKey(); if(k!=="shared") ensureOwn(k); return state.lists[k]; },
+    set(v){ state.lists[listKey()] = v; },
+    enumerable:false, configurable:true
+  });
   if(!Array.isArray(state.history)) state.history = [];
   if(state.ladder && Array.isArray(state.ladder.rows))             // 舊版（上下排綁在同一列）自動轉成上下分開
     state.ladder = ladderFrom(state.ladder.rows.map(r=>r.p||""), state.ladder.rows.map(r=>r.r||""));
@@ -433,7 +466,7 @@ window.onerror = function(msg, src, line){
   function isItemMode(){ return ITEM_MODES.indexOf(state.mode) >= 0; }
 
   function load(){
-    try{ const s = JSON.parse(localStorage.getItem(KEY)); if(s && Array.isArray(s.items)) return s; }catch(e){}
+    try{ const s = JSON.parse(localStorage.getItem(KEY)); if(s && (Array.isArray(s.items) || (s.lists && Array.isArray(s.lists.shared)))) return s; }catch(e){}
     return null;
   }
   function save(){ try{ localStorage.setItem(KEY, JSON.stringify(state)); }catch(e){} }
@@ -1135,18 +1168,41 @@ window.onerror = function(msg, src, line){
       setTimeout(once(fallback), 1500);
     } else once(fallback)();
   }
+  let personRefreshers = [];
   function renderSplitPeople(){
-    const ul = $("spList"); ul.innerHTML = "";
+    const ul = $("spList"); ul.innerHTML = ""; personRefreshers = [];
     state.split.people.forEach((p,idx)=>{
       const li = document.createElement("li"); li.className = "prow";
       li.innerHTML = `<span class="grip" title="拖曳調整順序" aria-label="拖曳調整順序">⠿</span>
         <span class="dot" aria-hidden="true" style="background:${p.color};cursor:default"></span>
         <input type="text" placeholder="輸入名字" aria-label="第 ${idx+1} 個人的名字">
         <span class="money"><input type="number" step="1" min="0" inputmode="decimal" aria-label="已先付金額"></span>
-        <button type="button" class="icon del" title="刪除" aria-label="刪除這個人">✕</button>`;
+        <button type="button" class="icon del" title="刪除" aria-label="刪除這個人">✕</button>
+        <div class="pall" hidden><button type="button" class="chip all"></button><span class="each"></span></div>`;
       const [nm, pd] = li.querySelectorAll("input");
       nm.value = p.name; pd.value = p.paid ? p.paid : "";
       pd.placeholder = "0";
+      // 「每筆都有份」：一鍵把這個人加進（或移出）所有消費項目
+      const pall = li.querySelector(".pall"), pBtn = pall.querySelector("button"), pTxt = pall.querySelector(".each");
+      const refreshAll = ()=>{
+        const items = state.split.items, n = items.length;
+        pall.hidden = !(p.name.trim() && n);
+        if(pall.hidden) return;
+        const k = items.filter(it=>it.eaters.indexOf(p.id)>=0).length;
+        const allIn = k===n;
+        pBtn.textContent = allIn ? "退出所有項目" : "每筆都有份";
+        pBtn.setAttribute("aria-label", (allIn ? "把這個人從所有消費項目移除" : "把這個人加進所有消費項目"));
+        pTxt.textContent = `已分攤 ${k}／${n} 筆`;
+        pBtn.onclick = ()=>{
+          items.forEach(it=>{
+            const has = it.eaters.indexOf(p.id)>=0;
+            if(allIn && has) it.eaters = it.eaters.filter(id=>id!==p.id);
+            if(!allIn && !has) it.eaters.push(p.id);
+          });
+          save(); renderSplitItems(); renderSplitResult();
+        };
+      };
+      personRefreshers.push(refreshAll); refreshAll();
       nm.oninput = ()=>{ p.name = nm.value; save(); renderSplitItems(); renderSplitResult(); };
       pd.oninput = ()=>{ p.paid = num(pd.value); save(); renderSplitResult(); };
       li.querySelector(".del").onclick = ()=>{
@@ -1208,6 +1264,7 @@ window.onerror = function(msg, src, line){
       li.querySelector(".grip").addEventListener("pointerdown", e=>startDrag(e, li, ul, state.split.items, ()=>{ save(); renderSplitItems(); renderSplitResult(); }));
       ul.appendChild(li);
     });
+    personRefreshers.forEach(f=>f());
   }
   function renderSplitPanel(){
     renderSplitPeople(); renderSplitItems();
@@ -1252,7 +1309,7 @@ window.onerror = function(msg, src, line){
   }
   function setBusy(b){
     busy = b;
-    document.querySelectorAll(".row input, .actions button, .tabs button, #removeAfter, .lrow input, .lrow button, .lad-name, #groupNames, #groupCount")
+    document.querySelectorAll(".row input, .actions button, .tabs button, #removeAfter, .lrow input, .lrow button, .lad-name, #groupNames, #groupCount, #shareItems")
       .forEach(el=>el.disabled=b);
     updateWarn();
   }
@@ -1292,7 +1349,20 @@ window.onerror = function(msg, src, line){
     if(!confirm("要把選項恢復成範例嗎？目前的選項會被取代。")) return;
     state.items = SAMPLE(); commit();
   };
-  $("clearHist").onclick = ()=>{ state.history=[]; save(); renderHistory(); };
+  function renderShare(){
+    const on = state.shareItems, nm = MODE_NAME[state.mode];
+    $("shareItems").checked = on;
+    $("itemsTitle").textContent = on || !isItemMode() ? "選項與占比" : `選項與占比・${nm}專用`;
+    $("shareInfo").textContent = on
+      ? "四種玩法用同一份選項，在這裡改，其他玩法也會跟著變。"
+      : `現在編輯的是「${nm}」自己的選項，不會影響其他玩法。重新勾選就會換回共用的那一份，兩邊的內容都會保留。`;
+  }
+  $("shareItems").onchange = e=>{
+    if(busy){ e.target.checked = state.shareItems; return; }
+    state.shareItems = e.target.checked;
+    save(); renderList(); setMode(state.mode);
+  };
+  $("clearHist").onclick =()=>{ state.history=[]; save(); renderHistory(); };
   $("removeAfter").checked = !!state.removeAfter;
   $("removeAfter").onchange = e=>{ state.removeAfter = e.target.checked; save(); };
 
@@ -1328,6 +1398,7 @@ window.onerror = function(msg, src, line){
     if(m==="ladder") ladderSync();
     if(m==="group") renderGroups(state.group.last);
     if(split) renderSplitResult();
+    if(item){ renderShare(); if(!state.shareItems) renderList(); }
     updateWarn();
   }
   document.querySelectorAll(".tabs button").forEach(b=>b.onclick=()=>{ if(!busy) setMode(b.dataset.mode); });
