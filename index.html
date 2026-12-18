@@ -270,6 +270,16 @@ body.drag-on{cursor:grabbing;user-select:none}
 .prow .pall{grid-column:3/-1;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .prow .pall[hidden]{display:none}
 .prow .pall .each{font-size:13px;color:var(--ink-soft);font-variant-numeric:tabular-nums}
+.prow .pall .chip.pay{margin-left:auto}
+.prow .pall [hidden]{display:none}
+.sp-ask{margin:0 0 8px;font-size:14px;color:var(--ink-soft)}
+.split-note + .sp-ask{margin-top:12px}
+.sp-payers{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}
+.sp-payer{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--surface);border-radius:999px;
+  padding:4px 14px 4px 4px;font-weight:700;color:var(--ink);font-size:15px;cursor:pointer}
+.sp-payer:hover{border-color:var(--accent)}
+.sp-by{font-weight:500;font-size:13px;color:var(--ink-soft);margin-left:8px}
+.sp-transfer.mismatch .split-note:first-of-type{color:var(--danger)}
 
 @media (prefers-reduced-motion: reduce){
   .tube.shake{animation:none}
@@ -1124,7 +1134,11 @@ window.onerror = function(msg, src, line){
     const bill = Math.round(sub*rate), foodTotal = Math.round(sub), svcTotal = bill - foodTotal;
     const owed = allocate(bill, people.map(p=>raw[p.id]));
     const food = allocate(foodTotal, people.map(p=>rawFood[p.id]));   // 每人的消費金額，加總剛好等於消費小計
-    const paid = people.map(p=>Math.round(num(p.paid)));
+    // 「付全部」：選定的人先付了全部，已先付自動等於應付總額（金額改了也會跟著變），其他人歸零
+    const payer = S.payAll ? people.find(p=>p.id===S.payAll) : null;
+    if(S.payAll && !payer) S.payAll = null;
+    if(payer) S.people.forEach(p=>{ p.paid = p.id===payer.id ? bill : 0; });
+    const paid =people.map(p=>Math.round(num(p.paid)));
     const totalPaid = paid.reduce((a,b)=>a+b, 0);
     const rows = people.map((p,i)=>({p, owed:owed[i], food:food[i], fee:owed[i]-food[i], paid:paid[i], bal:paid[i]-owed[i], detail:detail[p.id]}));
     // 誰給誰：欠最多的先給拿回最多的
@@ -1142,7 +1156,7 @@ window.onerror = function(msg, src, line){
         if(cred[j].v===0) j++;
       }
     }
-    return {people, rows, bill, sub, svc, foodTotal, svcTotal, totalPaid, transfers, noEater, counted};
+    return {people, rows, bill, sub, svc, foodTotal, svcTotal, totalPaid, transfers, noEater, counted, payer};
   }
   function splitWarnText(c){
     const w = [];
@@ -1179,14 +1193,23 @@ window.onerror = function(msg, src, line){
       </div>`;
     });
     h += `</div>`;
-    // 轉帳建議
-    if(c.totalPaid===0){
-      h += `<p class="split-note">還沒有人填「已先付」，所以上面只列出每個人的應付金額。如果是某個人先付了全部，在右邊他的「已先付」填上應付總額 ${money(c.bill)}，就會算出轉帳建議。</p>`;
+    // 轉帳建議：永遠顯示這一區；還沒填或對不上時，放「誰付全部」的按鈕
+    const payers = ask => `<p class="sp-ask">${ask}</p><div class="sp-payers">` +
+      c.people.map(p=>`<button type="button" class="sp-payer" data-id="${esc(p.id)}">${av(p,"sm")}${esc(p.name.trim())}</button>`).join("") + `</div>`;
+    if(c.bill<=0){
+      h += `<div class="sp-transfer"><div class="sp-head">⇄ 轉帳建議</div><p class="split-note">填上消費金額之後，這裡會算出誰該給誰多少錢。</p></div>`;
+    } else if(c.totalPaid===0){
+      h += `<div class="sp-transfer"><div class="sp-head">⇄ 轉帳建議</div>` +
+        payers(`誰先付了錢？點名字，就當作他付了全部 ${money(c.bill)}，馬上算出誰該給他多少：`) +
+        `<p class="split-note">如果是好幾個人各付一部分，請在「參加的人」各自的「已先付」填上金額。</p></div>`;
     } else if(!settled){
       const diff = c.totalPaid - c.bill;
-      h += `<p class="split-note">⚠ 大家「已先付」加起來是 ${money(c.totalPaid)}，跟應付總額 ${money(c.bill)} ${diff>0 ? "多了" : "少了"} ${money(Math.abs(diff))}。請檢查右邊的「已先付」或消費金額，對上之後就會算出轉帳建議。</p>`;
+      h += `<div class="sp-transfer mismatch"><div class="sp-head">⇄ 轉帳建議</div>` +
+        `<p class="split-note">⚠ 大家「已先付」加起來是 ${money(c.totalPaid)}，跟應付總額 ${money(c.bill)} ${diff>0 ? "多了" : "少了"} ${money(Math.abs(diff))}，對上之後才會算出轉帳建議。</p>` +
+        payers("如果其實是一個人付了全部，點他的名字就會改好：") +
+        `<p class="split-note">如果是好幾個人各付一部分，請檢查「參加的人」的「已先付」或消費金額。</p></div>`;
     } else {
-      h += `<div class="sp-transfer"><div class="sp-head">⇄ 轉帳建議</div>`;
+      h += `<div class="sp-transfer"><div class="sp-head">⇄ 轉帳建議${c.payer ? `<span class="sp-by">${esc(c.payer.name.trim())}先付了全部 ${money(c.bill)}</span>` : ""}</div>`;
       if(!c.transfers.length) h += `<p class="split-note">大家剛好都付清了，不用再互相轉帳。</p>`;
       else {
         h += `<ul>`;
@@ -1206,6 +1229,21 @@ window.onerror = function(msg, src, line){
     h += `<div class="copy-row"><button type="button" class="btn" id="sCopy">複製結果（可以貼到 LINE）</button><span class="ok" id="sCopied" aria-live="polite"></span></div>`;
     box.innerHTML = h;
     $("sCopy").onclick = ()=>copyText(splitText(c));
+    box.querySelectorAll(".sp-payer").forEach(b=>{ b.onclick = ()=>setPayAll(b.dataset.id); });
+    syncPaidInputs();
+    personRefreshers.forEach(f=>f());
+  }
+  function setPayAll(id){
+    const S = state.split;
+    if(id){ S.payAll = id; }
+    else { const p = S.people.find(q=>q.id===S.payAll); if(p) p.paid = 0; S.payAll = null; }
+    save(); renderSplitResult();
+  }
+  function syncPaidInputs(){                // 「付全部」自動帶入的金額，同步顯示在右邊的「已先付」
+    [...$("spList").children].forEach((li,i)=>{
+      const p = state.split.people[i], inp = li.querySelectorAll("input")[1];
+      if(p && inp && document.activeElement!==inp) inp.value = p.paid ? p.paid : "";
+    });
   }
   function splitText(c){
     const L = [`【分帳結果】應付總額 ${money(c.bill)}`];
@@ -1257,16 +1295,25 @@ window.onerror = function(msg, src, line){
         <input type="text" placeholder="輸入名字" aria-label="第 ${idx+1} 個人的名字">
         <span class="money"><input type="number" step="1" min="0" inputmode="decimal" aria-label="已先付金額"></span>
         <button type="button" class="icon del" title="刪除" aria-label="刪除這個人">✕</button>
-        <div class="pall" hidden><button type="button" class="chip all"></button><span class="each"></span></div>`;
+        <div class="pall" hidden><button type="button" class="chip all"></button><span class="each"></span><button type="button" class="chip pay"></button></div>`;
       const [nm, pd] = li.querySelectorAll("input");
       nm.value = p.name; pd.value = p.paid ? p.paid : "";
       pd.placeholder = "0";
       // 「每筆都有份」：一鍵把這個人加進（或移出）所有消費項目
-      const pall = li.querySelector(".pall"), pBtn = pall.querySelector("button"), pTxt = pall.querySelector(".each");
+      const pall = li.querySelector(".pall"), pBtn = pall.querySelector(".chip.all"), pTxt = pall.querySelector(".each"), payBtn = pall.querySelector(".chip.pay");
       const refreshAll = ()=>{
         const items = state.split.items, n = items.length;
-        pall.hidden = !(p.name.trim() && n);
+        pall.hidden = !p.name.trim();
         if(pall.hidden) return;
+        // 「付全部」：一鍵把這個人設成先付了全部的人
+        const isPayer = state.split.payAll===p.id;
+        payBtn.textContent = isPayer ? "✓ 付全部" : "付全部";
+        payBtn.setAttribute("aria-pressed", String(isPayer));
+        payBtn.style.background = isPayer ? p.color : "";
+        payBtn.title = isPayer ? "再按一次取消" : "這個人先付了全部的錢";
+        payBtn.onclick = ()=>setPayAll(isPayer ? null : p.id);
+        pBtn.hidden = pTxt.hidden = !n;
+        if(!n) return;
         const k = items.filter(it=>it.eaters.indexOf(p.id)>=0).length;
         const allIn = k===n;
         pBtn.textContent = allIn ? "退出所有項目" : "每筆都有份";
@@ -1283,7 +1330,7 @@ window.onerror = function(msg, src, line){
       };
       personRefreshers.push(refreshAll); refreshAll();
       nm.oninput = ()=>{ p.name = nm.value; save(); renderSplitItems(); renderSplitResult(); };
-      pd.oninput = ()=>{ p.paid = num(pd.value); save(); renderSplitResult(); };
+      pd.oninput = ()=>{ p.paid = num(pd.value); state.split.payAll = null; save(); renderSplitResult(); };   // 自己打金額，就不再自動帶入「付全部」
       li.querySelector(".del").onclick = ()=>{
         state.split.people.splice(idx,1);
         state.split.items.forEach(it=>{ it.eaters = it.eaters.filter(id=>id!==p.id); });
