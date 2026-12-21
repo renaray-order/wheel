@@ -280,27 +280,6 @@ body.drag-on{cursor:grabbing;user-select:none}
 .sp-payer:hover{border-color:var(--accent)}
 .sp-by{font-weight:500;font-size:13px;color:var(--ink-soft);margin-left:8px}
 .sp-transfer.mismatch .split-note:first-of-type{color:var(--danger)}
-/* 收據辨識 */
-.rc-box{background:var(--surface-2);border-radius:12px;padding:12px}
-.rc-hint{margin:0 0 10px;font-size:14px;color:var(--ink-soft)}
-.rc-pick{cursor:pointer;display:inline-block}
-.rc-prog{margin-top:10px;font-size:14px;color:var(--ink-soft)}
-.rc-bar{height:8px;background:var(--line);border-radius:999px;overflow:hidden;margin-top:6px}
-.rc-bar i{display:block;height:100%;background:var(--accent);width:0;transition:width .3s}
-.rc-sum{margin:12px 0 8px;font-size:14px;padding:8px 12px;border-radius:10px;background:var(--surface)}
-.rc-sum.ok{color:var(--in-ink);background:var(--in-bg)}
-.rc-sum.bad{color:var(--out-ink);background:var(--out-bg)}
-.rc-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
-.rc-row{display:grid;grid-template-columns:22px minmax(0,1fr) 104px;gap:8px;align-items:center;background:var(--surface);border-radius:10px;padding:6px 8px}
-.rc-row input[type=checkbox]{width:18px;height:18px;accent-color:var(--accent)}
-.rc-row input[type=text],.rc-row input[type=number]{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:6px 8px;min-width:0;width:100%}
-.rc-row input[type=number]{text-align:right}
-.rc-row.off input[type=text],.rc-row.off input[type=number]{opacity:.45;text-decoration:line-through}
-.rc-opts{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:10px;font-size:14px}
-.rc-opts label{display:inline-flex;align-items:center;gap:6px}
-.rc-photo summary,.rc-raw summary{cursor:pointer;font-size:14px;color:var(--ink-soft);margin-top:10px}
-.rc-photo img{max-width:100%;max-height:480px;border-radius:10px;margin-top:6px;display:block}
-.rc-raw textarea{width:100%;min-height:140px;border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:8px;font-size:13px;margin-top:6px}
 /* 結算圖片 */
 .img-ov{position:fixed;inset:0;z-index:50;background:rgba(20,25,30,.55);display:flex;align-items:center;justify-content:center;padding:16px}
 .img-sheet{background:var(--surface);border-radius:18px;max-width:560px;width:100%;max-height:100%;display:flex;flex-direction:column;overflow:hidden}
@@ -418,14 +397,6 @@ body.drag-on{cursor:grabbing;user-select:none}
       <ul class="list" id="spList"></ul>
       <div class="actions">
         <button type="button" class="btn primary" id="spAdd">＋ 新增人</button>
-      </div>
-      <h3 class="sub">收據辨識</h3>
-      <div class="rc-box">
-        <p class="rc-hint">拍收據或選收據照片，會自動讀出品項和金額，確認後加進下面的「消費項目」，接著只要點名字選誰分攤。也可以直接貼上截圖（Ctrl+V）。辨識在這支手機或電腦上進行，免費，照片不會上傳。</p>
-        <div class="actions" style="margin-top:0">
-          <label class="btn primary rc-pick"><input type="file" accept="image/*" id="rcFile" hidden>拍收據／選照片</label>
-        </div>
-        <div id="rcArea"></div>
       </div>
       <h3 class="sub">消費項目</h3>
       <ul class="list" id="siList"></ul>
@@ -1450,207 +1421,6 @@ window.onerror = function(msg, src, line){
     state.split = {people:[], items:[], service:0}; save(); renderSplitPanel();
   };
 
-  /* ---------- 收據辨識：照片 → 品項清單（確認後加進消費項目） ---------- */
-  let rc = null;                            // {src, items:[{name, amount, on}], total, svcPct, raw}
-  let rcWorker = null, rcBusy = false, rcProgress = null;
-  const RC_STATUS = {
-    "loading tesseract core":"載入辨識工具", "initializing tesseract":"啟動辨識工具", "initialized tesseract":"辨識工具就緒",
-    "loading language traineddata":"下載中文字庫（第一次比較久）", "loading language traineddata (from cache)":"讀取中文字庫",
-    "loaded language traineddata":"字庫就緒", "initializing api":"準備中", "initialized api":"準備完成", "recognizing text":"辨識文字中"
-  };
-  function rcLoadScript(src){
-    return new Promise((res, rej)=>{
-      const s = document.createElement("script"); s.src = src; s.onload = res;
-      s.onerror = ()=>rej(new Error("辨識工具下載失敗，請確認有連上網路"));
-      document.head.appendChild(s);
-    });
-  }
-  async function rcGetWorker(){
-    if(rcWorker) return rcWorker;
-    if(!window.Tesseract) await rcLoadScript("https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js");
-    rcWorker = await Tesseract.createWorker(["chi_tra","eng"], 1, {logger: m=>{ if(rcProgress) rcProgress(m); }});
-    return rcWorker;
-  }
-  function rcFileToImg(file){
-    return new Promise((res, rej)=>{
-      const r = new FileReader();
-      r.onload = ()=>{ const i = new Image(); i.onload = ()=>res({img:i, src:r.result}); i.onerror = ()=>rej(new Error("這個圖片讀不出來，請改用 JPG 或 PNG")); i.src = r.result; };
-      r.onerror = ()=>rej(new Error("讀取檔案失敗"));
-      r.readAsDataURL(file);
-    });
-  }
-  // 灰階＋拉高對比；收據通常又細又長，放大最多 2 倍，太大就縮小
-  function rcPrep(img){
-    const w0 = img.naturalWidth, h0 = img.naturalHeight;
-    const scale = Math.max(0.4, Math.min(2, 1600 / w0, 6000 / h0));
-    const c = document.createElement("canvas"); c.width = Math.round(w0*scale); c.height = Math.round(h0*scale);
-    const x = c.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0,0,c.width,c.height); x.drawImage(img, 0, 0, c.width, c.height);
-    const d = x.getImageData(0,0,c.width,c.height), a = d.data, hist = new Uint32Array(256), n = c.width*c.height;
-    for(let i=0;i<a.length;i+=4){ const g = (a[i]*299 + a[i+1]*587 + a[i+2]*114)/1000|0; a[i] = g; hist[g]++; }
-    let lo = 0, hi = 255, acc = 0;
-    for(let i=0;i<256;i++){ acc += hist[i]; if(acc > n*0.02){ lo = i; break; } }
-    acc = 0;
-    for(let i=255;i>=0;i--){ acc += hist[i]; if(acc > n*0.02){ hi = i; break; } }
-    const span = Math.max(1, hi-lo);
-    for(let i=0;i<a.length;i+=4){ const g = Math.max(0, Math.min(255, (a[i]-lo)*255/span)); a[i] = a[i+1] = a[i+2] = g; }
-    x.putImageData(d,0,0);
-    return c;
-  }
-  /* 把收據文字整理成品項。規則：
-     一行的最後一個數字是金額；前面如果是「數量 單價」或「x2」會一起認出來；
-     合計／總計那行拿來對帳，不當品項；服務費變成百分比；折扣變成負的金額；
-     店名、電話、日期、發票、付款方式等行略過。 */
-  const RC_TOTAL = /(合\s*計|總\s*計|總\s*額|總\s*金\s*額|應\s*付|應\s*收|實\s*收|實\s*付|TOTAL|Total|total)/;
-  const RC_SUB = /(小\s*計|SUBTOTAL|Subtotal)/;
-  const RC_SKIP = /(找\s*零|現\s*金|信用卡|刷\s*卡|悠遊|一卡通|LINE\s*Pay|街口|Pay|發\s*票|統\s*一\s*編\s*號|統\s*編|賣\s*方|買\s*方|電\s*話|TEL|Tel|地\s*址|桌\s*號|人\s*數|收\s*銀|機\s*號|序\s*號|日\s*期|時\s*間|單\s*號|訂\s*單|謝\s*謝|歡\s*迎|營\s*業|隨\s*機\s*碼|載\s*具|稅\s*額|未\s*稅|含\s*稅|銷\s*售\s*額|交易|明細|收據|^品\s*名|數\s*量\s*單\s*價|單\s*價\s*金\s*額|NO[.:]|No[.:]|www\.|http)/;
-  const RC_DISC = /(折\s*扣|優\s*惠|折\s*抵|折\s*讓|折價|會員折)/;
-  const RC_SVC = /(服\s*務\s*費|服務|SERVICE|Service)/;
-  function rcNorm(s){
-    s = String(s||"").replace(/[０-９]/g, c=>String.fromCharCode(c.charCodeAt(0)-0xFEE0))
-      .replace(/[＄]/g,"$").replace(/[，]/g,",").replace(/[．]/g,".").replace(/[－—–]/g,"-").replace(/[ｘＸ×✕*]/g,"x").replace(/％/g,"%");
-    s = s.replace(/([\u3400-\u9fff])\s+(?=[\u3400-\u9fff])/g, "$1");      // 中文字中間被拆開的空白
-    s = s.replace(/(\d),(?=\d{3}\b)/g, "$1");                              // 1,280 → 1280
-    s = s.replace(/NT\s*\$?/gi, "$").replace(/\$\s+/g, "$");
-    s = s.replace(/[|_~`^#@<>«»"“”‘’•·。:：=\\\[\]{}「」『』【】]+/g, " ");
-    return s.replace(/\s+/g, " ").trim();
-  }
-  const rcCjk = s => (String(s).match(/[\u3400-\u9fff]/g) || []).length;
-  function rcCleanName(n){
-    n = String(n||"").replace(/\$/g," ").replace(/\b(?:TX|TZ|T|X)$/i, "").replace(/\s+/g," ").trim();
-    n = n.replace(/^[\s\-.,、;:*]+|[\s\-.,、;:*]+$/g, "").replace(/^\d{1,4}\s+(?=\D)/, "");      // 開頭的序號
-    return n.trim();
-  }
-  function parseReceipt(text){
-    const lines = String(text||"").split(/\r?\n/).map(rcNorm).filter(Boolean);
-    const items = []; let total = null, sub = null, svcPct = null, svcAmt = null, pending = "";
-    const numsOf = s => (s.match(/-?\$?\d+(?:\.\d+)?/g) || []).map(t=>parseFloat(t.replace("$","")));
-    for(const raw of lines){
-      let s = raw.replace(/\s*(?:TX|TZ)\s*$/i, "");
-      if(RC_SVC.test(s)){
-        const pm = s.match(/(\d+(?:\.\d+)?)\s*%/); if(pm) svcPct = parseFloat(pm[1]);
-        const ns = numsOf(s.replace(/\d+(?:\.\d+)?\s*%/, "")); if(ns.length) svcAmt = ns[ns.length-1];
-        pending = ""; continue;
-      }
-      if(RC_TOTAL.test(s) && !RC_DISC.test(s)){ const ns = numsOf(s); if(ns.length) total = Math.abs(ns[ns.length-1]); pending = ""; continue; }
-      if(RC_SUB.test(s)){ const ns = numsOf(s); if(ns.length) sub = ns[ns.length-1]; pending = ""; continue; }
-      if(RC_SKIP.test(s) || /\d{2,4}[\/\-.]\d{1,2}[\/\-.]\d{1,2}/.test(s) || /\d{1,2}:\d{2}/.test(s) || /\d{4}-?\d{3,4}-?\d{3,4}/.test(s)){ pending = ""; continue; }
-      const m = s.match(/^(.*?)(-?\$?\d+(?:\.\d+)?)\s*(?:元)?$/);
-      if(!m){                                     // 沒有金額：可能是品名，金額在下一行
-        pending = (rcCjk(s) >= 1 && s.length <= 30) ? s : ""; continue;
-      }
-      let head = m[1].trim(), amount = parseFloat(m[2].replace("$",""));
-      let qty = 1;
-      // 「數量 x 單價」或「數量 單價」：數量×單價等於金額才當數量（前面可以沒有品名，品名在上一行）
-      const fits = q => q && Math.abs(parseFloat(q[2])*parseFloat(q[3]) - Math.abs(amount)) < 0.01;
-      let qm = head.match(/^(.*?)\s*(\d{1,3})\s*x\s*\$?(\d+(?:\.\d+)?)$/);
-      if(!fits(qm)) qm = head.match(/^(.*?)(?:^|\s+)(\d{1,3})\s+\$?(\d+(?:\.\d+)?)$/);
-      if(fits(qm)){ head = qm[1]; qty = parseInt(qm[2],10); }
-      else {
-        const xm = head.match(/^(.*?)\s*x\s*(\d{1,2})$/) || head.match(/^(.*?)\s+(\d{1,2})$/);
-        if(xm && (rcCjk(xm[1]) || /[A-Za-z]{2,}/.test(xm[1]))){ head = xm[1]; qty = parseInt(xm[2],10) || 1; }
-      }
-      let name = rcCleanName(head);
-      const hasWord = s => rcCjk(s) > 0 || /[A-Za-z]{2,}/.test(s);
-      if(!hasWord(name) && pending){ name = rcCleanName(pending); }          // 品名在上一行
-      pending = "";
-      if(!hasWord(name)) continue;
-      if(!isFinite(amount) || amount === 0 || Math.abs(amount) >= 100000) continue;
-      if(RC_DISC.test(name)) amount = -Math.abs(amount);
-      if(qty > 1) name += ` ×${qty}`;
-      items.push({name, amount: Math.round(amount*100)/100});
-    }
-    const itemSum = items.reduce((a,b)=>a+b.amount, 0);
-    if(svcPct == null && svcAmt && itemSum > 0) svcPct = Math.round(svcAmt/itemSum*1000)/10;
-    return {items, total, sub, svcPct, svcAmt};
-  }
-  function rcSetProg(label, p){
-    const el = $("rcProg"); if(!el) return;
-    el.innerHTML = `<div>${esc(label)}${p!=null ? "　" + Math.round(p*100) + "%" : ""}</div><div class="rc-bar"><i style="width:${Math.round((p||0)*100)}%"></i></div>`;
-  }
-  async function rcHandleFile(file){
-    if(rcBusy || !file) return;
-    rcBusy = true;
-    $("rcArea").innerHTML = `<div class="rc-prog" id="rcProg"></div>`;
-    rcSetProg("讀取照片", 0);
-    try{
-      const {img, src} = await rcFileToImg(file);
-      rcProgress = m=>rcSetProg(RC_STATUS[m.status] || "準備中", m.progress);
-      const w = await rcGetWorker();
-      const res = await w.recognize(rcPrep(img));
-      const text = (res && res.data && res.data.text) || "";
-      const r = parseReceipt(text);
-      rc = {src, raw: text.split(/\r?\n/).map(rcNorm).filter(Boolean).join("\n"), total:r.total, sub:r.sub, svcPct:r.svcPct,
-            items: r.items.map(it=>({name:it.name, amount:it.amount, on:true})), mode: state.split.items.length ? "replace" : "append"};
-      renderReceipt();
-    }catch(e){
-      $("rcArea").innerHTML = `<p class="rc-sum bad">辨識失敗：${esc(e.message || e)}</p>`;
-    }finally{ rcBusy = false; rcProgress = null; }
-  }
-  function rcSummary(){
-    const on = rc.items.filter(it=>it.on && num(it.amount));
-    const sum = Math.round(on.reduce((a,b)=>a+num(b.amount), 0));
-    const rate = 1 + (num(rc.svcPct) > 0 ? num(rc.svcPct)/100 : 0), withSvc = Math.round(sum*rate);
-    if(rc.total == null) return {cls:"", t:`勾選 ${on.length} 筆，加起來 ${money(sum)}` + (rate>1 ? `，加服務費 ${rc.svcPct}% 共 ${money(withSvc)}` : "") + "。收據上沒有讀到合計，請自己對一下總額。"};
-    const diff = withSvc - Math.round(rc.total);
-    if(diff === 0) return {cls:"ok", t:`勾選 ${on.length} 筆` + (rate>1 ? `，加服務費 ${rc.svcPct}%` : "") + `，共 ${money(withSvc)}，和收據上的合計 ${money(rc.total)} 一樣。`};
-    return {cls:"bad", t:`勾選 ${on.length} 筆` + (rate>1 ? `，加服務費 ${rc.svcPct}%` : "") + `，共 ${money(withSvc)}，比收據上的合計 ${money(rc.total)} ${diff>0 ? "多" : "少"} ${money(Math.abs(diff))}。請對照照片，改正金額、取消勾選多的，或按「＋ 補一筆」。`};
-  }
-  function renderReceipt(){
-    const area = $("rcArea"); if(!rc){ area.innerHTML = ""; return; }
-    if(!rc.items.length && !rc.adding){
-      area.innerHTML = `<p class="rc-sum bad">照片裡沒有讀到「品項＋金額」。可以試試：把收據攤平、拍正、光線亮一點，或只拍品項那一段；也可以按「＋ 補一筆」自己輸入。</p>
-        <div class="actions" style="margin-top:6px"><button type="button" class="btn" id="rcAddRow">＋ 補一筆</button><button type="button" class="btn" id="rcCancel">取消</button></div>
-        <details class="rc-raw"><summary>看讀出來的文字</summary><textarea readonly>${esc(rc.raw)}</textarea></details>`;
-      $("rcAddRow").onclick = ()=>{ rc.items.push({name:"", amount:0, on:true}); rc.adding = true; renderReceipt(); };
-      $("rcCancel").onclick = ()=>{ rc = null; renderReceipt(); };
-      return;
-    }
-    const S = rcSummary(), hasItems = state.split.items.length;
-    area.innerHTML = `<p class="rc-sum ${S.cls}" id="rcSum">${esc(S.t)}</p>
-      <ul class="rc-list" id="rcList"></ul>
-      <div class="actions" style="margin-top:8px"><button type="button" class="btn" id="rcAddRow">＋ 補一筆</button></div>
-      ${rc.svcPct ? `<div class="rc-opts"><label><input type="checkbox" id="rcSvc" checked>收據有服務費 ${esc(rc.svcPct)}%，一起設定</label></div>` : ""}
-      ${hasItems ? `<div class="rc-opts" role="radiogroup" aria-label="加到哪裡"><label><input type="radio" name="rcMode" value="replace"${rc.mode==="replace" ? " checked" : ""}>取代目前的 ${hasItems} 筆消費項目</label><label><input type="radio" name="rcMode" value="append"${rc.mode==="append" ? " checked" : ""}>加在後面</label></div>` : ""}
-      <div class="actions"><button type="button" class="btn primary" id="rcOk">加進消費項目</button><button type="button" class="btn" id="rcCancel">取消</button></div>
-      <details class="rc-photo"><summary>對照收據照片</summary><img src="${rc.src}" alt="收據照片"></details>
-      <details class="rc-raw"><summary>看讀出來的文字</summary><textarea readonly>${esc(rc.raw)}</textarea></details>`;
-    const ul = $("rcList");
-    rc.items.forEach((it, i)=>{
-      const li = document.createElement("li"); li.className = "rc-row" + (it.on ? "" : " off");
-      li.innerHTML = `<input type="checkbox" aria-label="要不要加入這一筆"${it.on ? " checked" : ""}>
-        <input type="text" placeholder="品項名稱" aria-label="第 ${i+1} 筆品項名稱">
-        <span class="money"><input type="number" step="1" inputmode="decimal" aria-label="第 ${i+1} 筆金額"></span>`;
-      const [cb, nm, am] = li.querySelectorAll("input");
-      nm.value = it.name; am.value = it.amount ? it.amount : ""; am.placeholder = "0";
-      const upd = ()=>{ const s = rcSummary(), e = $("rcSum"); e.className = "rc-sum " + s.cls; e.textContent = s.t; };
-      cb.onchange = ()=>{ it.on = cb.checked; li.classList.toggle("off", !it.on); upd(); };
-      nm.oninput = ()=>{ it.name = nm.value; };
-      am.oninput = ()=>{ it.amount = num(am.value); upd(); };
-      ul.appendChild(li);
-    });
-    $("rcAddRow").onclick = ()=>{ rc.items.push({name:"", amount:0, on:true}); renderReceipt(); const ins = $("rcList").querySelectorAll('input[type=text]'); ins[ins.length-1].focus(); };
-    area.querySelectorAll('input[name=rcMode]').forEach(r=>{ r.onchange = ()=>{ rc.mode = r.value; }; });
-    $("rcCancel").onclick = ()=>{ rc = null; renderReceipt(); };
-    $("rcOk").onclick = ()=>{
-      const add = rc.items.filter(it=>it.on && num(it.amount)).map(it=>({id:uid(), name:it.name.trim() || "（沒寫名稱）", amount:num(it.amount), eaters:[]}));
-      if(!add.length){ alert("沒有勾選任何一筆有金額的品項。"); return; }
-      const S2 = state.split;
-      if(hasItems && rc.mode === "replace") S2.items = add; else S2.items = S2.items.concat(add);
-      if(rc.svcPct && $("rcSvc") && $("rcSvc").checked) S2.service = num(rc.svcPct);
-      rc = null; save(); renderSplitPanel();
-      $("rcArea").innerHTML = `<p class="rc-sum ok">已加入 ${add.length} 筆。接下來在下面每一筆點名字，選誰分攤（大家都有份就按「全員分攤」）。</p>`;
-      const first = $("siList").children[S2.items.length - add.length];
-      if(first && first.scrollIntoView) first.scrollIntoView({behavior:"smooth", block:"center"});
-    };
-  }
-  $("rcFile").onchange = e=>{ const f = e.target.files && e.target.files[0]; if(f) rcHandleFile(f); e.target.value = ""; };
-  document.addEventListener("paste", e=>{
-    if(state.mode !== "split") return;
-    const t = e.target; if(t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA")) return;
-    const its = (e.clipboardData && e.clipboardData.items) || [];
-    for(const it of its) if(it.type.indexOf("image") === 0){ e.preventDefault(); rcHandleFile(it.getAsFile()); return; }
-  });
-
   /* ---------- 結算圖片：畫成一張 PNG，可以直接傳到 LINE ---------- */
   const IMG_FONT = '"PingFang TC","Microsoft JhengHei","Noto Sans TC","Noto Sans CJK TC",sans-serif';
   const IMG_C = {bg:"#ECEFF1", card:"#FFFFFF", soft:"#F5F7F8", line:"#D5DBDF", ink:"#2B3036", sub:"#6A737C", accent:"#3E5C66",
@@ -1764,7 +1534,7 @@ window.onerror = function(msg, src, line){
     drawSettlement(c, x, W);
     return cv;
   }
-  window.__splitTest = {parseReceipt, text: ()=>splitText(splitCalc()), canvas: ()=>makeSettlementCanvas(splitCalc())};   // 給自動測試用
+  window.__splitTest = {text: ()=>splitText(splitCalc()), canvas: ()=>makeSettlementCanvas(splitCalc())};   // 給自動測試用
   function settlementFileName(){ const d = new Date(); return `分帳結算_${d.getFullYear()}${String(d.getMonth()+1).padStart(2,"0")}${String(d.getDate()).padStart(2,"0")}.png`; }
   function openSettlementImage(){
     const c = splitCalc();
