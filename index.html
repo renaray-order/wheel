@@ -280,6 +280,27 @@ body.drag-on{cursor:grabbing;user-select:none}
 .sp-payer:hover{border-color:var(--accent)}
 .sp-by{font-weight:500;font-size:13px;color:var(--ink-soft);margin-left:8px}
 .sp-transfer.mismatch .split-note:first-of-type{color:var(--danger)}
+/* 收據辨識 */
+.rc-box{background:var(--surface-2);border-radius:12px;padding:12px}
+.rc-hint{margin:0 0 10px;font-size:14px;color:var(--ink-soft)}
+.rc-pick{cursor:pointer;display:inline-block}
+.rc-prog{margin-top:10px;font-size:14px;color:var(--ink-soft)}
+.rc-bar{height:8px;background:var(--line);border-radius:999px;overflow:hidden;margin-top:6px}
+.rc-bar i{display:block;height:100%;background:var(--accent);width:0;transition:width .3s}
+.rc-sum{margin:12px 0 8px;font-size:14px;padding:8px 12px;border-radius:10px;background:var(--surface)}
+.rc-sum.ok{color:var(--in-ink);background:var(--in-bg)}
+.rc-sum.bad{color:var(--out-ink);background:var(--out-bg)}
+.rc-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.rc-row{display:grid;grid-template-columns:22px minmax(0,1fr) 104px;gap:8px;align-items:center;background:var(--surface);border-radius:10px;padding:6px 8px}
+.rc-row input[type=checkbox]{width:18px;height:18px;accent-color:var(--accent)}
+.rc-row input[type=text],.rc-row input[type=number]{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:6px 8px;min-width:0;width:100%}
+.rc-row input[type=number]{text-align:right}
+.rc-row.odd input[type=text]{background:var(--out-bg);border-color:var(--out-bg)}
+.rc-row.off input[type=text],.rc-row.off input[type=number]{opacity:.45;text-decoration:line-through}
+.rc-opts{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:10px;font-size:14px}
+.rc-opts label{display:inline-flex;align-items:center;gap:6px}
+.rc-photo summary{cursor:pointer;font-size:14px;color:var(--ink-soft);margin-top:10px}
+.rc-photo img{max-width:100%;max-height:480px;border-radius:10px;margin-top:6px;display:block}
 /* 結算圖片 */
 .img-ov{position:fixed;inset:0;z-index:50;background:rgba(20,25,30,.55);display:flex;align-items:center;justify-content:center;padding:16px}
 .img-sheet{background:var(--surface);border-radius:18px;max-width:560px;width:100%;max-height:100%;display:flex;flex-direction:column;overflow:hidden}
@@ -397,6 +418,14 @@ body.drag-on{cursor:grabbing;user-select:none}
       <ul class="list" id="spList"></ul>
       <div class="actions">
         <button type="button" class="btn primary" id="spAdd">＋ 新增人</button>
+      </div>
+      <h3 class="sub">收據辨識</h3>
+      <div class="rc-box">
+        <p class="rc-hint">拍收據或選收據照片，會自動讀出品項和金額。確認後加進下面的「消費項目」，再點名字選誰分攤。電腦也可以直接貼上截圖（Ctrl+V）。照片會傳給 Google 的 AI 辨識，這個網頁不會保存照片。</p>
+        <div class="actions" style="margin-top:0">
+          <label class="btn primary rc-pick"><input type="file" accept="image/*" id="rcFile" hidden>拍收據／選照片</label>
+        </div>
+        <div id="rcArea" aria-live="polite"></div>
       </div>
       <h3 class="sub">消費項目</h3>
       <ul class="list" id="siList"></ul>
@@ -1421,6 +1450,125 @@ window.onerror = function(msg, src, line){
     state.split = {people:[], items:[], service:0}; save(); renderSplitPanel();
   };
 
+  /* ---------- 收據辨識：照片交給 Google 的 AI（團購小幫手的雲端程式代轉，金鑰不在這個網頁裡） ---------- */
+  const RC_API = window.__rcApi || "https://script.google.com/macros/s/AKfycbxmQMaWEuYjWReogo1YiN5cBwKrejrnxdnOG5zPI6kTKKXepCvgR9CGg9IOk8C0hAh1/exec";
+  let rc = null, rcBusy = false;
+  // 照片縮到長邊 2200 以內再送出，字還看得清楚，傳起來也快
+  function rcFileToData(file){
+    return new Promise((res, rej)=>{
+      const url = URL.createObjectURL(file), img = new Image();
+      img.onload = ()=>{
+        const k = Math.min(1, 2200/Math.max(img.naturalWidth, img.naturalHeight)), cv = document.createElement("canvas");
+        cv.width = Math.max(1, Math.round(img.naturalWidth*k)); cv.height = Math.max(1, Math.round(img.naturalHeight*k));
+        const x = cv.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, cv.width, cv.height); x.drawImage(img, 0, 0, cv.width, cv.height);
+        URL.revokeObjectURL(url); res(cv.toDataURL("image/jpeg", 0.9));
+      };
+      img.onerror = ()=>{ URL.revokeObjectURL(url); rej(new Error("這張照片打不開，請改用 JPG 或 PNG")); };
+      img.src = url;
+    });
+  }
+  // 把 AI 的回答整理成畫面用的清單
+  function rcFromAI(d, src){
+    const all = (d.items || []).map(it=>{
+      const q = num(it.qty), nm = String(it.name || "").trim();
+      return {name: nm + (nm && q > 1 ? ` ×${q}` : ""), amount: num(it.amount), on: true, odd: !!it.unsure || !nm || /[？?]/.test(nm)};
+    });
+    const items = all.filter(it=>it.amount), pct = num(d.servicePct) > 0 ? num(d.servicePct) : 0;
+    if(!pct && num(d.serviceAmount) > 0) items.push({name:"服務費", amount:num(d.serviceAmount), on:true, odd:false});
+    return {src, items, free: all.filter(it=>!it.amount).length, seen: all.length,
+            count: num(d.count) > 0 ? num(d.count) : null, total: num(d.total) > 0 ? num(d.total) : null, svcPct: pct,
+            mode: state.split.items.length ? "replace" : "append"};
+  }
+  async function rcHandleFile(file){
+    if(rcBusy || !file) return;
+    rcBusy = true; rc = null;
+    const ctl = new AbortController(), t0 = Date.now(); let cancelled = false, timer = 0;
+    $("rcArea").innerHTML = `<div class="rc-prog"><div id="rcProg">讀取照片</div><div class="rc-bar"><i id="rcBar"></i></div></div>
+      <div class="actions"><button type="button" class="btn" id="rcStop">取消</button></div>`;
+    $("rcStop").onclick = ()=>{ cancelled = true; ctl.abort(); };
+    try{
+      const src = await rcFileToData(file);
+      const tick = ()=>{ const s = Math.round((Date.now()-t0)/1000); $("rcProg").textContent = `交給 Google 辨識中，通常 1 分鐘內，忙線時可能要 3 分鐘（已等 ${s} 秒）`; $("rcBar").style.width = Math.round(95*(1-Math.exp(-s/35))) + "%"; };
+      tick(); timer = setInterval(tick, 1000);
+      let j;
+      try{
+        // 用純文字格式送出，瀏覽器才不會先發一次詢問（Google 的網頁程式不回應那種詢問）
+        const r = await fetch(RC_API, {method:"POST", headers:{"Content-Type":"text/plain;charset=utf-8"}, body:JSON.stringify({action:"receipt", image:src}), signal:ctl.signal});
+        j = await r.json();
+      }catch(e){ throw new Error("連不上辨識服務，請確認網路後再試一次"); }
+      if(cancelled) throw new Error("");
+      if(!j || !j.ok) throw new Error((j && j.error) || "辨識服務沒有回應");
+      rc = rcFromAI(j.data || {}, src);
+      renderReceipt();
+    }catch(e){
+      $("rcArea").innerHTML = cancelled ? "" : `<p class="rc-sum bad">辨識失敗：${esc(e.message || e)}</p>`;
+    }finally{ clearInterval(timer); rcBusy = false; }
+  }
+  function rcSummary(){
+    const on = rc.items.filter(it=>it.on && num(it.amount)), sum = on.reduce((a,b)=>a+num(b.amount), 0);
+    const pct = rcPct(), withSvc = Math.round(sum*(1 + pct/100));
+    const head = `勾選 ${on.length} 筆` + (pct ? `，加服務費 ${pct}%` : "") + `，共 ${money(withSvc)}`;
+    if(rc.total == null) return {cls:"", t: head + "。收據上沒有讀到合計，請自己對一下總額。"};
+    const diff = withSvc - Math.round(rc.total);
+    if(!diff) return {cls:"ok", t: head + `，和收據上的合計 ${money(rc.total)} 一樣。`};
+    return {cls:"bad", t: head + `，比收據上的合計 ${money(rc.total)} ${diff>0 ? "多" : "少"} ${money(Math.abs(diff))}。請對照照片改正金額、取消勾選多的，或按「＋ 補一筆」。`};
+  }
+  function rcPct(){ return rc.svcPct && rc.svcOn !== false ? rc.svcPct : 0; }
+  function renderReceipt(){
+    const area = $("rcArea"); if(!rc){ area.innerHTML = ""; return; }
+    if(!rc.items.length){
+      area.innerHTML = `<p class="rc-sum bad">照片裡沒有讀到消費明細。請把收據攤平、拍正、光線亮一點，再試一次。</p>`;
+      rc = null; return;
+    }
+    const S = rcSummary(), hasItems = state.split.items.length, odd = rc.items.filter(it=>it.odd).length;
+    const tip = [
+      odd ? `粉紅色的 ${odd} 筆品名看不清楚，請對照照片改名字。` : "",
+      rc.free ? `有 ${rc.free} 筆 0 元的贈品，不用分帳，沒有列出來。` : "",
+      rc.count != null && rc.count !== rc.seen ? `收據上寫 ${rc.count} 筆，這次讀到 ${rc.seen} 筆，請對照照片。` : ""
+    ].filter(Boolean).join("");
+    area.innerHTML = `<p class="rc-sum ${S.cls}" id="rcSum">${esc(S.t)}</p>
+      ${tip ? `<p class="rc-hint" id="rcTip" style="margin:0 0 8px">${tip}</p>` : ""}
+      <ul class="rc-list" id="rcList"></ul>
+      <div class="actions" style="margin-top:8px"><button type="button" class="btn" id="rcAddRow">＋ 補一筆</button></div>
+      ${rc.svcPct ? `<div class="rc-opts"><label><input type="checkbox" id="rcSvc"${rc.svcOn === false ? "" : " checked"}>收據有服務費 ${esc(rc.svcPct)}%，一起設定</label></div>` : ""}
+      ${hasItems ? `<div class="rc-opts" role="radiogroup" aria-label="加到哪裡"><label><input type="radio" name="rcMode" value="replace"${rc.mode==="replace" ? " checked" : ""}>取代目前的 ${hasItems} 筆消費項目</label><label><input type="radio" name="rcMode" value="append"${rc.mode==="append" ? " checked" : ""}>加在後面</label></div>` : ""}
+      <div class="actions"><button type="button" class="btn primary" id="rcOk">加進消費項目</button><button type="button" class="btn" id="rcCancel">取消</button></div>
+      <details class="rc-photo"><summary>對照收據照片</summary><img src="${rc.src}" alt="收據照片"></details>`;
+    const upd = ()=>{ const s = rcSummary(), e = $("rcSum"); e.className = "rc-sum " + s.cls; e.textContent = s.t; };
+    rc.items.forEach((it, i)=>{
+      const li = document.createElement("li"); li.className = "rc-row" + (it.on ? "" : " off") + (it.odd ? " odd" : "");
+      li.innerHTML = `<input type="checkbox" aria-label="要不要加入這一筆"${it.on ? " checked" : ""}>
+        <input type="text" placeholder="品項名稱" aria-label="第 ${i+1} 筆品項名稱">
+        <span class="money"><input type="number" step="1" inputmode="decimal" aria-label="第 ${i+1} 筆金額"></span>`;
+      const [cb, nm, am] = li.querySelectorAll("input");
+      nm.value = it.name; am.value = it.amount ? it.amount : ""; am.placeholder = "0";
+      cb.onchange = ()=>{ it.on = cb.checked; li.classList.toggle("off", !it.on); upd(); };
+      nm.oninput = ()=>{ it.name = nm.value; it.odd = false; li.classList.remove("odd"); };
+      am.oninput = ()=>{ it.amount = num(am.value); upd(); };
+      $("rcList").appendChild(li);
+    });
+    $("rcAddRow").onclick = ()=>{ rc.items.push({name:"", amount:0, on:true, odd:false}); renderReceipt(); const ins = $("rcList").querySelectorAll('input[type=text]'); ins[ins.length-1].focus(); };
+    if($("rcSvc")) $("rcSvc").onchange = e=>{ rc.svcOn = e.target.checked; upd(); };
+    area.querySelectorAll('input[name=rcMode]').forEach(r=>{ r.onchange = ()=>{ rc.mode = r.value; }; });
+    $("rcCancel").onclick = ()=>{ rc = null; renderReceipt(); };
+    $("rcOk").onclick = ()=>{
+      const add = rc.items.filter(it=>it.on && num(it.amount)).map(it=>({id:uid(), name:it.name.trim() || "（沒寫名稱）", amount:num(it.amount), eaters:[]}));
+      if(!add.length){ alert("沒有勾選任何一筆有金額的品項。"); return; }
+      const T = state.split, rep = rc.mode === "replace";
+      T.items = rep ? add : T.items.concat(add);
+      if(rcPct()) T.service = rcPct(); else if(rep) T.service = 0;     // 換成這張收據時，不留下上一次的服務費
+      rc = null; save(); renderSplitPanel();
+      $("rcArea").innerHTML = `<p class="rc-sum ok">已加入 ${add.length} 筆。接下來在下面每一筆點名字，選誰分攤（大家都有份就按「全員分攤」）。</p>`;
+      const first = $("siList").children[T.items.length - add.length];
+      if(first && first.scrollIntoView) first.scrollIntoView({behavior:"smooth", block:"center"});
+    };
+  }
+  $("rcFile").onchange = e=>{ const f = e.target.files && e.target.files[0]; if(f) rcHandleFile(f); e.target.value = ""; };
+  document.addEventListener("paste", e=>{
+    if(state.mode !== "split") return;
+    const its = (e.clipboardData && e.clipboardData.items) || [];
+    for(const it of its) if(it.type.indexOf("image") === 0){ e.preventDefault(); rcHandleFile(it.getAsFile()); return; }
+  });
   /* ---------- 結算圖片：畫成一張 PNG，可以直接傳到 LINE ---------- */
   const IMG_FONT = '"PingFang TC","Microsoft JhengHei","Noto Sans TC","Noto Sans CJK TC",sans-serif';
   const IMG_C = {bg:"#ECEFF1", card:"#FFFFFF", soft:"#F5F7F8", line:"#D5DBDF", ink:"#2B3036", sub:"#6A737C", accent:"#3E5C66",
