@@ -881,6 +881,44 @@ window.onerror = function(msg, src, line){
     drawWheel();
   }
   function cssVar(n){ return getComputedStyle(document.documentElement).getPropertyValue(n).trim(); }
+  // 轉盤文字的排法：越靠外圈字越大（最內側約為外側的七成），每個字的上下都和分割線留空隙
+  const TEXT_IN = 0.68, LINE_H = 1.12, textCache = new Map();
+  if(document.fonts && document.fonts.addEventListener) document.fonts.addEventListener("loadingdone", ()=>textCache.clear());
+  const splitChars = s => window.Intl && Intl.Segmenter ? [...new Intl.Segmenter("zh-Hant",{granularity:"grapheme"}).segment(s)].map(x=>x.segment) : Array.from(s);
+  function wheelText(label, sweep, flip, R, W, FONT){
+    const key = [label, sweep.toFixed(5), flip, W, FONT].join("|");
+    if(textCache.has(key)) return textCache.get(key);
+    const r0 = R*0.25, r1 = R*0.92, half = Math.tan(Math.min(sweep, 2.4)/2);
+    ctx.font = `100px ${FONT}`;
+    const chars = splitChars(label).map(c=>({c, w:ctx.measureText(c).width/100})), all = chars.reduce((n,x)=>n+x.w, 0);
+    const lay = (lines, k)=>{                                // k 是最外圈的字級；放不下就回傳 null
+      const out = [];
+      for(let i=0; i<lines.length; i++){
+        let r = r1;
+        for(const x of flip ? lines[i] : [...lines[i]].reverse()){      // 從外圈往內排
+          const size = q => k*(TEXT_IN + (1-TEXT_IN)*Math.max(0, (q-r0)/(r1-r0)));
+          const s = size(r - size(r)*x.w/2), inner = r - s*x.w;
+          const room = 2*inner*half, gap = Math.min(W*0.022, room*0.24);
+          if(inner < r0 || s*(1 + (lines.length-1)*LINE_H) > room - gap*2) return null;
+          out.push({c:x.c, r:(r+inner)/2, y:(i-(lines.length-1)/2)*LINE_H*s, s});
+          r = inner;
+        }
+      }
+      return out;
+    };
+    let best = null, bestK = 0;
+    for(let n=1; n<=Math.min(4, chars.length); n++){
+      const lines = [[]]; let used = 0;                      // 平均分成 n 行
+      chars.forEach(x=>{ if(lines.length < n && used + x.w/2 > all*lines.length/n) lines.push([]); lines[lines.length-1].push(x); used += x.w; });
+      let lo = 0, hi = W*0.062, got = lay(lines, hi);
+      if(got) lo = hi; else for(let j=0; j<24; j++){ const m = (lo+hi)/2, g = lay(lines, m); if(g){ lo = m; got = g; } else hi = m; }
+      if(got && lo > bestK*1.15){ best = got; bestK = lo; }     // 分行要明顯變大才分
+      if(bestK >= W*0.036) break;                            // 一行已經夠大就不分行
+    }
+    if(textCache.size > 400) textCache.clear();
+    textCache.set(key, best || []);
+    return best || [];
+  }
   function drawWheel(){
     const W = canvas.width, H = canvas.height; if(!W) return;
     const cx=W/2, cy=H/2, R=Math.min(W,H)/2 - W*0.02;
@@ -891,40 +929,22 @@ window.onerror = function(msg, src, line){
       ctx.beginPath(); ctx.arc(0,0,R,0,Math.PI*2); ctx.fillStyle=cssVar("--surface-2"); ctx.fill();
       ctx.restore(); return;
     }
+    const FONT = getComputedStyle(document.documentElement).getPropertyValue("--display").trim() || "sans-serif";
     let a = -Math.PI/2;
     items.forEach(it=>{
       const sweep = it.weight/t*Math.PI*2;
       ctx.beginPath(); ctx.moveTo(0,0); ctx.arc(0,0,R,a,a+sweep); ctx.closePath();
       ctx.fillStyle = it.color; ctx.fill();
       ctx.strokeStyle = "rgba(255,255,255,.85)"; ctx.lineWidth = W*0.006; ctx.stroke();
-      // 文字：放不下時先縮小字，還是放不下就換行，完整顯示不省略
+      // 文字：內小外大，和分割線保持距離；完整顯示不省略
       const label = it.name.trim();
       if(label){
         const mid = a+sweep/2;
         const flip = Math.cos(mid + rotation) < 0;          // 在左半邊時翻轉，文字不會倒過來
-        const maxW = R*0.62;                                 // 沿半徑可用的長度
-        const band = Math.min(sweep*R*0.6, R*0.9);           // 扇形在文字位置的寬度
-        const FONT = getComputedStyle(document.documentElement).getPropertyValue("--display").trim() || "sans-serif";
-        const fsMax = Math.min(W*0.052, band*0.8), fsMin = W*0.026, fsFloor = W*0.017;
-        const fits = f => { ctx.font = `${f}px ${FONT}`; return ctx.measureText(label).width <= maxW; };
-        let fs = Math.max(fsMax, fsFloor), lines = [label];
-        while(fs > fsMin && !fits(fs)) fs -= W*0.002;
-        if(!fits(fs)){
-          for(fs = Math.max(fsMax, fsFloor); ; fs -= W*0.002){
-            ctx.font = `${fs}px ${FONT}`;
-            lines = []; let cur = "";
-            for(const ch of label){
-              if(cur && ctx.measureText(cur+ch).width > maxW){ lines.push(cur); cur = ch; } else cur += ch;
-            }
-            if(cur) lines.push(cur);
-            if(lines.length*fs*1.12 <= band || fs <= fsFloor) break;
-          }
-        }
         ctx.save(); ctx.rotate(flip ? mid + Math.PI : mid);
-        ctx.fillStyle = ink(it.color); if(it.color===AMBER){ ctx.shadowColor = AMBER_SHADE; ctx.shadowBlur = W*0.007; } ctx.textAlign = flip ? "left" : "right"; ctx.textBaseline = "middle";
-        ctx.font = `${fs}px ${FONT}`;
-        const lh = fs*1.12, x = flip ? -R*0.9 : R*0.9;
-        lines.forEach((ln,i)=> ctx.fillText(ln, x, (i-(lines.length-1)/2)*lh));
+        ctx.fillStyle = ink(it.color); if(it.color===AMBER){ ctx.shadowColor = AMBER_SHADE; ctx.shadowBlur = W*0.007; }
+        ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        wheelText(label, sweep, flip, R, W, FONT).forEach(g=>{ ctx.font = `${g.s}px ${FONT}`; ctx.fillText(g.c, flip ? -g.r : g.r, g.y); });
         ctx.restore();
       }
       a += sweep;
