@@ -140,9 +140,10 @@ button.dot:hover{box-shadow:0 0 0 3px var(--line)}
 .cpick{position:absolute;z-index:50;width:264px;max-width:calc(100vw - 16px);background:var(--surface);border:1px solid var(--line);border-radius:16px;
   box-shadow:0 10px 30px rgba(0,0,0,.25);padding:12px}
 .cpick .t{font-size:14px;font-weight:700;margin-bottom:10px}
-.cpick .g{display:grid;grid-template-columns:repeat(6,1fr);gap:8px}
-.cpick .g button{width:100%;height:34px;padding:0;border-radius:10px;border:2px solid rgba(0,0,0,.08);color:#2B3036;font-size:12px;font-weight:700}
-.cpick .g button[aria-pressed=true]{border-color:var(--ink);font-size:16px}
+.cpick .g{display:grid;grid-template-columns:repeat(6,32px);gap:10px 8px;justify-content:space-between}
+.cpick .g button{width:32px;height:32px;padding:0;border-radius:50%;border:2px solid rgba(0,0,0,.08);font-size:11px;line-height:1;font-weight:700;white-space:nowrap}
+.cpick .g button:hover{box-shadow:0 0 0 3px var(--line)}
+.cpick .g button[aria-pressed=true]{border-color:var(--surface);box-shadow:0 0 0 2px var(--ink);font-size:16px}
 .row input[type=text]{border:1px solid transparent;background:transparent;border-radius:8px;padding:6px 8px;min-width:0}
 .row input[type=text]:hover,.row input[type=text]:focus{border-color:var(--line);background:var(--surface)}
 .row input[type=number]{width:100%;border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:6px 6px;text-align:right}
@@ -504,30 +505,55 @@ window.onerror = function(msg, src, line){
 </script>
 <script>
 (function(){
-  /* 莫蘭迪 17 色：鼠尾草、霧藍、薰衣草、玫瑰、薄荷／青、橘都有一亮一暗；相鄰的顏色刻意錯開，轉盤上不會撞色。
-     每個顏色和深色字的對比都在 4.6 以上，字看得清楚。 */
-  const PALETTE = ["#E2B8B8","#8AA882","#AFC4DE","#D9BC8C","#C6B9DE","#82ABA5","#F5C9A6","#879FC2","#B5D0A8",
-                   "#BE8C92","#B4DBD1","#A393C4","#D99266","#DDB3D3","#B09282","#93C3CF","#C9C3C0"];
+  /* 莫蘭迪 18 色（使用者 2026-12-28 定案）：直的是紅、橙、黃、綠、藍、紫，橫的是淺、中、深。顏色表照這個順序排。 */
+  const COLORS = [["櫻粉","#E8BFBD"],["杏桃","#F3CDAF"],["奶油黃","#EFDFAE"],["淺綠","#D3E3C3"],["天霧藍","#BFD3E6"],["淺藤紫","#D6CAE6"],
+                  ["玫瑰紅","#C98A8A"],["蜜橘","#D99A6C"],["土黃","#D9BC8C"],["薄荷","#B4DBD1"],["灰藍","#86A5C8"],["薰衣草","#A793C6"],
+                  ["酒紅","#8F4F54"],["磚橙","#A5633A"],["琥珀黃","#BC9240"],["墨綠","#3F6655"],["丹寧藍","#4F73A3"],["梅子紫","#7D5A7E"]];
+  const PALETTE = COLORS.map(c=>c[1]);
+  // 自動配色的順序：相鄰的刻意錯開色系，轉盤上不會撞色
+  const AUTO = ["櫻粉","薄荷","土黃","天霧藍","蜜橘","薰衣草","淺綠","玫瑰紅","灰藍","奶油黃","淺藤紫","杏桃","墨綠","琥珀黃","丹寧藍","酒紅","梅子紫","磚橙"]
+    .map(n=>COLORS.find(c=>c[0]===n)[1]);
+  // 字的顏色：底色深就用白字，底色淺就用深色字，挑對比高的那個
+  function ink(c){
+    const v = [1,3,5].map(i=>parseInt(String(c).substr(i,2),16)/255).map(x=>x<=0.03928 ? x/12.92 : Math.pow((x+0.055)/1.055, 2.4));
+    const L = 0.2126*v[0] + 0.7152*v[1] + 0.0722*v[2];
+    return 1.05/(L+0.05) > (L+0.05)/0.079 ? "#FFFFFF" : "#2B3036";
+  }
+  function paint(el, c){ el.style.background = c || ""; el.style.color = c ? ink(c) : ""; }
+  // 上一版 17 色，和換成新色票時最接近的顏色
+  const OLD17 = ["#E2B8B8","#8AA882","#AFC4DE","#D9BC8C","#C6B9DE","#82ABA5","#F5C9A6","#879FC2","#B5D0A8",
+                 "#BE8C92","#B4DBD1","#A393C4","#D99266","#DDB3D3","#B09282","#93C3CF","#C9C3C0"];
+  const NEAR = ["櫻粉","墨綠","天霧藍","土黃","淺藤紫","薄荷","杏桃","灰藍","淺綠","玫瑰紅","薄荷","薰衣草","蜜橘","淺藤紫","磚橙","天霧藍","天霧藍"];
   // 舊版 12 色換成新顏色（同一個位置對同一個位置，卡其、米褐就不會留下來）
   const OLD_PALETTE = ["#C9A3A3","#A3BBA8","#9FB3CB","#D9BC8C","#B6A9CB","#8FAFA8","#D6A898","#AFA68F","#A8B8C9","#C7B49B","#B59CB0","#9DB59A"];
-  const newColor = c => { const i = OLD_PALETTE.indexOf(String(c||"").toUpperCase()); return i>=0 ? PALETTE[i] : c; };
+  const newColor = c => { const i = OLD_PALETTE.indexOf(String(c||"").toUpperCase()); return i>=0 ? OLD17[i] : c; };
+  const nearColor = c => { const k = String(newColor(c)||"").toUpperCase(), i = OLD17.indexOf(k); return PALETTE.indexOf(k)>=0 ? k : i>=0 ? COLORS.find(x=>x[0]===NEAR[i])[1] : c; };
+  // 整份清單一起換：原本不同色的，換完也盡量不同色
+  function moveColors(list){
+    const has = new Set(list.map(o=>o && o.color).filter(c=>PALETTE.indexOf(c)>=0)), map = {};
+    list.forEach(o=>{
+      if(!o || !o.color || PALETTE.indexOf(o.color)>=0) return;
+      if(!map[o.color]){ let c = nearColor(o.color); if(has.has(c)) c = AUTO.find(x=>!has.has(x)) || c; map[o.color] = c; has.add(c); }
+      o.color = map[o.color];
+    });
+  }
   const KEY = "wheel-lots-v1";
   const SAMPLE = () => ([
     {name:"排骨便當", weight:3},{name:"雞腿便當", weight:3},{name:"牛肉麵", weight:2},
     {name:"水餃", weight:2},{name:"咖哩飯", weight:1},{name:"再想想", weight:1}
-  ].map((it,i)=>({id:uid(), name:it.name, weight:it.weight, color:PALETTE[i%PALETTE.length], out:false})));
+  ].map((it,i)=>({id:uid(), name:it.name, weight:it.weight, color:AUTO[i%AUTO.length], out:false})));
 
   function uid(){ return Math.random().toString(36).slice(2,9); }
   function rand(){ const a=new Uint32Array(1); crypto.getRandomValues(a); return a[0]/4294967296; }
 
   const ladderFrom = (ps, rs) => ({
-    people: ps.map((p,i)=>({id:uid(), name:p, color:PALETTE[i%PALETTE.length]})),
+    people: ps.map((p,i)=>({id:uid(), name:p, color:AUTO[i%AUTO.length]})),
     results: rs.map(r=>({id:uid(), name:r}))
   });
   const LADDER_SAMPLE = () => ladderFrom(["小明","小華","小美","阿傑"], ["請喝飲料","洗碗","倒垃圾","沒事"]);
   const GROUP_SAMPLE = "小明\n小華\n小美\n阿傑\n小玉\n阿志\n佩佩\n大寶";
   const SPLIT_SAMPLE = () => {
-    const ps = ["小明","小華","小美","阿傑"].map((n,i)=>({id:uid(), name:n, paid:i===0?990:0, color:PALETTE[i%PALETTE.length]}));
+    const ps = ["小明","小華","小美","阿傑"].map((n,i)=>({id:uid(), name:n, paid:i===0?990:0, color:AUTO[i%AUTO.length]}));
     const ids = ps.map(p=>p.id), who = idx => idx.map(i=>ids[i]);
     return {people:ps, service:0, items:[
       {id:uid(), name:"牛肉麵",   amount:180, eaters:who([0])},
@@ -614,8 +640,8 @@ window.onerror = function(msg, src, line){
   if(!state.ladder || !Array.isArray(state.ladder.people) || !Array.isArray(state.ladder.results)) state.ladder = LADDER_SAMPLE();
   if(!state.split || !Array.isArray(state.split.people) || !Array.isArray(state.split.items)) state.split = SPLIT_SAMPLE();
   if(!state.group || typeof state.group.names!=="string") state.group = {names:GROUP_SAMPLE, count:2, last:null};
-  [].concat(...Object.values(state.lists), state.ladder.people, state.split.people)
-    .forEach(o=>{ if(o && o.color) o.color = newColor(o.color); });
+  Object.values(state.lists).concat([state.ladder.people, state.split.people]).forEach(moveColors);
+  Object.values(state.borrowColor).forEach(o=>{ if(o) Object.keys(o).forEach(k=>{ o[k] = nearColor(o[k]); }); });
   let rotation = 0, busy = false;
   const reduceMotion = () => !!(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches);
   function isItemMode(){ return ITEM_MODES.indexOf(state.mode) >= 0; }
@@ -649,8 +675,8 @@ window.onerror = function(msg, src, line){
     box.innerHTML = '<div class="t">選顏色</div><div class="g"></div>';
     PALETTE.forEach((c,i)=>{
       const b = document.createElement("button"), on = c===now, u = !on && used.indexOf(c)>=0;
-      b.type = "button"; b.style.background = c; b.textContent = on ? "✓" : u ? "已用" : "";
-      b.dataset.color = c; b.setAttribute("aria-pressed", String(on)); b.setAttribute("aria-label", `第 ${i+1} 色` + (on ? "（目前）" : u ? "（已有人用）" : ""));
+      b.type = "button"; paint(b, c); b.title = COLORS[i][0]; b.textContent = on ? "✓" : u ? "已用" : "";
+      b.dataset.color = c; b.setAttribute("aria-pressed", String(on)); b.setAttribute("aria-label", COLORS[i][0] + (on ? "（目前）" : u ? "（已有人用）" : ""));
       b.onclick = ()=>{ close(); set(c); };
       box.lastElementChild.appendChild(b);
     });
@@ -717,7 +743,7 @@ window.onerror = function(msg, src, line){
         it.color = c;
         if(ro){ const m = curMode(); (state.borrowColor[m] = state.borrowColor[m] || {})[it.id] = c; }   // 借用時只換這個玩法看到的顏色
         commit();
-        if(state.mode==="flip") $("flipBox").querySelectorAll(".card.open .front").forEach(x=>{ if(x.textContent===it.name.trim()) x.style.background = c; });
+        if(state.mode==="flip") $("flipBox").querySelectorAll(".card.open .front").forEach(x=>{ if(x.textContent===it.name.trim()) paint(x, c); });
       });
       name.oninput = ()=>{ it.name = name.value; commit(false); };
       weight.oninput = ()=>{ const v=parseFloat(weight.value); it.weight = isFinite(v)&&v>0 ? v : 0; commit(false); };
@@ -888,7 +914,7 @@ window.onerror = function(msg, src, line){
           }
         }
         ctx.save(); ctx.rotate(flip ? mid + Math.PI : mid);
-        ctx.fillStyle = "#2B3036"; ctx.textAlign = flip ? "left" : "right"; ctx.textBaseline = "middle";
+        ctx.fillStyle = ink(it.color); ctx.textAlign = flip ? "left" : "right"; ctx.textBaseline = "middle";
         ctx.font = `${fs}px ${FONT}`;
         const lh = fs*1.12, x = flip ? -R*0.9 : R*0.9;
         lines.forEach((ln,i)=> ctx.fillText(ln, x, (i-(lines.length-1)/2)*lh));
@@ -981,7 +1007,7 @@ window.onerror = function(msg, src, line){
     const item = pick(), chance = item.weight/total()*100, name = item.name.trim();
     setBusy(true);
     const f = b.querySelector(".front");
-    f.textContent = name; f.style.background = item.color;
+    f.textContent = name; paint(f, item.color);
     f.style.fontSize = name.length>12 ? "13px" : name.length>6 ? "15px" : "";
     b.classList.add("open"); b.setAttribute("aria-label", `已翻開：${name}`);
     setTimeout(()=>finishItem(item, chance), reduceMotion()?0:650);
@@ -997,7 +1023,7 @@ window.onerror = function(msg, src, line){
     lanes = items.map(it=>{
       const lane = document.createElement("div"); lane.className = "lane";
       const r = document.createElement("div"); r.className = "runner";
-      r.textContent = it.name.trim(); r.style.background = it.color;
+      r.textContent = it.name.trim(); paint(r, it.color);
       lane.appendChild(r); box.appendChild(lane);
       return {it, lane, runner:r};
     });
@@ -1150,7 +1176,7 @@ window.onerror = function(msg, src, line){
     ladder.rows.forEach((r,i)=>{
       const b = document.createElement("button");
       b.type = "button"; b.className = "lad-name" + (ladder.done[i] ? " done" : "");
-      b.textContent = r.p.trim(); b.style.background = r.color;
+      b.textContent = r.p.trim(); paint(b, r.color);
       b.disabled = busy || ladder.done[i];
       b.setAttribute("aria-label", ladder.done[i] ? `${r.p.trim()}（已爬完）` : `從 ${r.p.trim()} 開始爬`);
       b.onclick = ()=>{ if(!busy && !ladder.done[i]) runLadder([i]); };
@@ -1159,7 +1185,7 @@ window.onerror = function(msg, src, line){
     });
     ladder.rows.forEach((r,j)=>{
       const d = document.createElement("div");
-      if(shown[j]){ d.className = "lad-res show"; d.textContent = ladRes(j); d.style.background = shown[j]; }
+      if(shown[j]){ d.className = "lad-res show"; d.textContent = ladRes(j); paint(d, shown[j]); }
       else { d.className = "lad-res"; d.textContent = "？"; }
       bot.appendChild(d);
     });
@@ -1201,7 +1227,7 @@ window.onerror = function(msg, src, line){
         ladder.done[i] = true; ladder.order.push(i);
         const row = ladder.rows[i], end = ladder.paths[i].end, res = ladRes(end);
         const cell = $("ladBot").children[end];
-        cell.className = "lad-res show"; cell.textContent = res; cell.style.background = row.color;
+        cell.className = "lad-res show"; cell.textContent = res; paint(cell, row.color);
         const tb = $("ladTop").children[i]; tb.classList.add("done");
         showResult(`${row.p.trim()} → ${res}`, "爬梯子結果");
         addHistory(`${row.p.trim()} → ${res}`); ladder.logs.push(state.history[0]);
@@ -1254,7 +1280,7 @@ window.onerror = function(msg, src, line){
   $("lpAdd").onclick = ()=>{
     if(busy || state.ladder.people.length>=LADDER_MAX) return;
     const used = new Set(state.ladder.people.map(p=>p.color));
-    const color = PALETTE.find(c=>!used.has(c)) || PALETTE[state.ladder.people.length%PALETTE.length];
+    const color = AUTO.find(c=>!used.has(c)) || AUTO[state.ladder.people.length%AUTO.length];
     state.ladder.people.push({id:uid(), name:"", color}); save(); renderLadderList("p"); ladderSync();
     const ins = $("lpList").querySelectorAll("input"); ins[ins.length-1].focus();
   };
@@ -1306,7 +1332,7 @@ window.onerror = function(msg, src, line){
     const box = $("groupBox"); box.innerHTML = "";
     if(!groups || !groups.length){ box.innerHTML = '<p class="empty stage-empty">在右邊輸入名單和組數，再按「開始分組」。</p>'; return; }
     groups.forEach((mem,i)=>{
-      const c = document.createElement("div"); c.className = "gcard"; c.style.borderTopColor = PALETTE[i%PALETTE.length];
+      const c = document.createElement("div"); c.className = "gcard"; c.style.borderTopColor = AUTO[i%AUTO.length];
       const h = document.createElement("h4"); h.textContent = `第 ${i+1} 組（${mem.length} 人）`;
       const ol = document.createElement("ol");
       mem.forEach(nm=>{ const li=document.createElement("li"); li.textContent = nm; ol.appendChild(li); });
@@ -1413,7 +1439,7 @@ window.onerror = function(msg, src, line){
     const box = $("splitBox"), c = splitCalc();
     $("sWarn").textContent = splitWarnText(c);
     if(!c.people.length){ box.innerHTML = '<p class="empty stage-empty">在右邊填上參加的人和消費項目，這裡會自動算出每個人該付多少。</p>'; return; }
-    const av = (p, cls)=>{ const ch = Array.from(p.name.trim()); return `<span class="sp-av${cls ? " "+cls : ""}" aria-hidden="true" style="background:${p.color}">${esc(ch[ch.length-1] || "")}</span>`; };
+    const av = (p, cls)=>{ const ch = Array.from(p.name.trim()); return `<span class="sp-av${cls ? " "+cls : ""}" aria-hidden="true" style="background:${p.color};color:${ink(p.color)}">${esc(ch[ch.length-1] || "")}</span>`; };
     // 最上面：應付總額＋比例條
     let h = `<div class="sp-hero"><div class="sp-cap">應付總額</div><div class="sp-total">${money(c.bill)}</div>`;
     h += `<div class="sp-break">消費小計 ${money(c.foodTotal)}` + (c.svc ? `<span class="plus">＋</span>服務費 ${c.svc}%　${money(c.svcTotal)}` : "") + `<span class="sp-count">${c.people.length} 人・${c.counted} 筆</span></div>`;
@@ -1551,7 +1577,7 @@ window.onerror = function(msg, src, line){
         const isPayer = state.split.payAll===p.id;
         payBtn.textContent = isPayer ? "✓ 付全部" : "付全部";
         payBtn.setAttribute("aria-pressed", String(isPayer));
-        payBtn.style.background = isPayer ? p.color : "";
+        paint(payBtn, isPayer ? p.color : "");
         payBtn.title = isPayer ? "再按一次取消" : "這個人先付了全部的錢";
         payBtn.onclick = ()=>setPayAll(isPayer ? null : p.id);
         pBtn.hidden = pTxt.hidden = !n;
@@ -1619,7 +1645,7 @@ window.onerror = function(msg, src, line){
           const b = document.createElement("button"); b.type = "button"; b.className = "chip";
           const on = it.eaters.indexOf(p.id)>=0;
           b.setAttribute("aria-pressed", String(on)); b.textContent = p.name.trim();
-          if(on) b.style.background = p.color;
+          if(on) paint(b, p.color);
           b.onclick = ()=>{
             if(on) it.eaters = it.eaters.filter(id=>id!==p.id); else it.eaters.push(p.id);
             save(); renderSplitItems(); renderSplitResult();
@@ -1641,7 +1667,7 @@ window.onerror = function(msg, src, line){
   }
   $("spAdd").onclick = ()=>{
     const used = new Set(state.split.people.map(p=>p.color));
-    const color = PALETTE.find(c=>!used.has(c)) || PALETTE[state.split.people.length%PALETTE.length];
+    const color = AUTO.find(c=>!used.has(c)) || AUTO[state.split.people.length%AUTO.length];
     state.split.people.push({id:uid(), name:"", paid:0, color}); save(); renderSplitPanel();
     const ins = $("spList").querySelectorAll('input[type=text]'); ins[ins.length-1].focus();
   };
@@ -1813,7 +1839,7 @@ window.onerror = function(msg, src, line){
     const rr = (x0, y0, w, h, r, fill) => { x.beginPath(); x.moveTo(x0+r, y0); x.arcTo(x0+w, y0, x0+w, y0+h, r); x.arcTo(x0+w, y0+h, x0, y0+h, r); x.arcTo(x0, y0+h, x0, y0, r); x.arcTo(x0, y0, x0+w, y0, r); x.closePath(); x.fillStyle = fill; x.fill(); };
     const avatar = (p, cx, cy, r) => {
       x.beginPath(); x.arc(cx, cy, r, 0, Math.PI*2); x.fillStyle = p.color; x.fill();
-      const ch = Array.from(p.name.trim()); font(Math.round(r*0.95), 700); x.fillStyle = "#2B3036"; x.textAlign = "center"; x.textBaseline = "middle";
+      const ch = Array.from(p.name.trim()); font(Math.round(r*0.95), 700); x.fillStyle = ink(p.color); x.textAlign = "center"; x.textBaseline = "middle";
       x.fillText(ch[ch.length-1] || "", cx, cy + 1); x.textAlign = "left"; x.textBaseline = "alphabetic";
     };
     const right = (t, xr, yy) => { x.textAlign = "right"; x.fillText(t, xr, yy); x.textAlign = "left"; };
@@ -1976,7 +2002,7 @@ window.onerror = function(msg, src, line){
   /* ---------- 其他控制 ---------- */
   $("add").onclick = ()=>{
     const used = new Set(state.items.map(i=>i.color));
-    const color = PALETTE.find(c=>!used.has(c)) || PALETTE[state.items.length%PALETTE.length];
+    const color = AUTO.find(c=>!used.has(c)) || AUTO[state.items.length%AUTO.length];
     state.items.push({id:uid(), name:"", weight:1, color, out:false});
     commit();
     const inputs = list.querySelectorAll('input[type=text]'); inputs[inputs.length-1].focus();
