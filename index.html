@@ -143,6 +143,7 @@ button.dot:hover{box-shadow:0 0 0 3px var(--line)}
 .cpick .g{display:grid;grid-template-columns:repeat(6,32px);gap:10px 8px;justify-content:space-between}
 .cpick .g button{width:32px;height:32px;padding:0;border-radius:50%;border:2px solid rgba(0,0,0,.08);font-size:11px;line-height:1;font-weight:700;white-space:nowrap}
 .cpick .g button:hover{box-shadow:0 0 0 3px var(--line)}
+.cpick .g button.used:not(:hover):not(:focus-visible){-webkit-mask-image:radial-gradient(circle closest-side,#000 25%,rgba(0,0,0,.55) 60%,transparent 100%);mask-image:radial-gradient(circle closest-side,#000 25%,rgba(0,0,0,.55) 60%,transparent 100%)}   /* 用過的顏色：邊緣暈開成霧狀 */
 .cpick .g button[aria-pressed=true]{border-color:var(--surface);box-shadow:0 0 0 2px var(--ink);font-size:16px}
 .row input[type=text]{border:1px solid transparent;background:transparent;border-radius:8px;padding:6px 8px;min-width:0}
 .row input[type=text]:hover,.row input[type=text]:focus{border-color:var(--line);background:var(--surface)}
@@ -675,7 +676,7 @@ window.onerror = function(msg, src, line){
     box.innerHTML = '<div class="t">選顏色</div><div class="g"></div>';
     PALETTE.forEach((c,i)=>{
       const b = document.createElement("button"), on = c===now, u = !on && used.indexOf(c)>=0;
-      b.type = "button"; paint(b, c); b.title = COLORS[i][0]; b.textContent = on ? "✓" : u ? "已用" : "";
+      b.type = "button"; paint(b, c); b.title = COLORS[i][0] + (u ? "（已有人用）" : ""); b.textContent = on ? "✓" : ""; if(u) b.className = "used";
       b.dataset.color = c; b.setAttribute("aria-pressed", String(on)); b.setAttribute("aria-label", COLORS[i][0] + (on ? "（目前）" : u ? "（已有人用）" : ""));
       b.onclick = ()=>{ close(); set(c); };
       box.lastElementChild.appendChild(b);
