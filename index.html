@@ -514,13 +514,19 @@ window.onerror = function(msg, src, line){
   // 自動配色的順序：相鄰的刻意錯開色系，轉盤上不會撞色
   const AUTO = ["櫻粉","薄荷","土黃","天霧藍","蜜橘","薰衣草","淺綠","玫瑰紅","灰藍","奶油黃","淺藤紫","杏桃","墨綠","琥珀黃","丹寧藍","酒紅","梅子紫","磚橙"]
     .map(n=>COLORS.find(c=>c[0]===n)[1]);
-  // 字的顏色：底色深就用白字，底色淺就用深色字，挑對比高的那個
+  // 字的顏色（使用者 2026-12-28 定案）：淺色、中間色配同色系的深字，深色配白字；順序和 COLORS 一樣
+  const INKS = ["#7A3A42","#7F4620","#6B5215","#355C45","#34557F","#5B4580",
+                "#4E1F26","#4F2810","#453208","#1F3F35","#1B2F4D","#35234F",
+                "#FFFFFF","#FFFFFF","#FFFFFF","#FFFFFF","#FFFFFF","#FFFFFF"];
+  const AMBER = "#BC9240", AMBER_SHADE = "rgba(69,50,8,.6)";      // 琥珀黃比較亮，白字後面加一層淡淡的陰影才清楚
+  const shade = c => c===AMBER ? `0 0 3px ${AMBER_SHADE}` : "";
   function ink(c){
+    const k = PALETTE.indexOf(c); if(k>=0) return INKS[k];
     const v = [1,3,5].map(i=>parseInt(String(c).substr(i,2),16)/255).map(x=>x<=0.03928 ? x/12.92 : Math.pow((x+0.055)/1.055, 2.4));
     const L = 0.2126*v[0] + 0.7152*v[1] + 0.0722*v[2];
     return 1.05/(L+0.05) > (L+0.05)/0.079 ? "#FFFFFF" : "#2B3036";
   }
-  function paint(el, c){ el.style.background = c || ""; el.style.color = c ? ink(c) : ""; }
+  function paint(el, c){ el.style.background = c || ""; el.style.color = c ? ink(c) : ""; el.style.textShadow = shade(c); }
   // 上一版 17 色，和換成新色票時最接近的顏色
   const OLD17 = ["#E2B8B8","#8AA882","#AFC4DE","#D9BC8C","#C6B9DE","#82ABA5","#F5C9A6","#879FC2","#B5D0A8",
                  "#BE8C92","#B4DBD1","#A393C4","#D99266","#DDB3D3","#B09282","#93C3CF","#C9C3C0"];
@@ -915,7 +921,7 @@ window.onerror = function(msg, src, line){
           }
         }
         ctx.save(); ctx.rotate(flip ? mid + Math.PI : mid);
-        ctx.fillStyle = ink(it.color); ctx.textAlign = flip ? "left" : "right"; ctx.textBaseline = "middle";
+        ctx.fillStyle = ink(it.color); if(it.color===AMBER){ ctx.shadowColor = AMBER_SHADE; ctx.shadowBlur = W*0.007; } ctx.textAlign = flip ? "left" : "right"; ctx.textBaseline = "middle";
         ctx.font = `${fs}px ${FONT}`;
         const lh = fs*1.12, x = flip ? -R*0.9 : R*0.9;
         lines.forEach((ln,i)=> ctx.fillText(ln, x, (i-(lines.length-1)/2)*lh));
@@ -1440,7 +1446,7 @@ window.onerror = function(msg, src, line){
     const box = $("splitBox"), c = splitCalc();
     $("sWarn").textContent = splitWarnText(c);
     if(!c.people.length){ box.innerHTML = '<p class="empty stage-empty">在右邊填上參加的人和消費項目，這裡會自動算出每個人該付多少。</p>'; return; }
-    const av = (p, cls)=>{ const ch = Array.from(p.name.trim()); return `<span class="sp-av${cls ? " "+cls : ""}" aria-hidden="true" style="background:${p.color};color:${ink(p.color)}">${esc(ch[ch.length-1] || "")}</span>`; };
+    const av = (p, cls)=>{ const ch = Array.from(p.name.trim()); return `<span class="sp-av${cls ? " "+cls : ""}" aria-hidden="true" style="background:${p.color};color:${ink(p.color)};text-shadow:${shade(p.color) || "none"}">${esc(ch[ch.length-1] || "")}</span>`; };
     // 最上面：應付總額＋比例條
     let h = `<div class="sp-hero"><div class="sp-cap">應付總額</div><div class="sp-total">${money(c.bill)}</div>`;
     h += `<div class="sp-break">消費小計 ${money(c.foodTotal)}` + (c.svc ? `<span class="plus">＋</span>服務費 ${c.svc}%　${money(c.svcTotal)}` : "") + `<span class="sp-count">${c.people.length} 人・${c.counted} 筆</span></div>`;
@@ -1840,8 +1846,8 @@ window.onerror = function(msg, src, line){
     const rr = (x0, y0, w, h, r, fill) => { x.beginPath(); x.moveTo(x0+r, y0); x.arcTo(x0+w, y0, x0+w, y0+h, r); x.arcTo(x0+w, y0+h, x0, y0+h, r); x.arcTo(x0, y0+h, x0, y0, r); x.arcTo(x0, y0, x0+w, y0, r); x.closePath(); x.fillStyle = fill; x.fill(); };
     const avatar = (p, cx, cy, r) => {
       x.beginPath(); x.arc(cx, cy, r, 0, Math.PI*2); x.fillStyle = p.color; x.fill();
-      const ch = Array.from(p.name.trim()); font(Math.round(r*0.95), 700); x.fillStyle = ink(p.color); x.textAlign = "center"; x.textBaseline = "middle";
-      x.fillText(ch[ch.length-1] || "", cx, cy + 1); x.textAlign = "left"; x.textBaseline = "alphabetic";
+      const ch = Array.from(p.name.trim()); font(Math.round(r*0.95), 700); x.fillStyle = ink(p.color); if(p.color===AMBER){ x.shadowColor = AMBER_SHADE; x.shadowBlur = r*0.18; } x.textAlign = "center"; x.textBaseline = "middle";
+      x.fillText(ch[ch.length-1] || "", cx, cy + 1); x.shadowColor = "transparent"; x.shadowBlur = 0; x.textAlign = "left"; x.textBaseline = "alphabetic";
     };
     const right = (t, xr, yy) => { x.textAlign = "right"; x.fillText(t, xr, yy); x.textAlign = "left"; };
     const pill = (t, xr, cy, bg, ink) => { font(15, 700); const w = x.measureText(t).width + 22; rr(xr - w, cy - 14, w, 28, 14, bg); x.fillStyle = ink; x.textAlign = "center"; x.fillText(t, xr - w/2, cy + 5); x.textAlign = "left"; return w; };
