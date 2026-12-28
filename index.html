@@ -115,10 +115,24 @@ h1{font-family:var(--display);font-weight:700;font-size:30px;margin:0;letter-spa
 .grip:hover{background:var(--surface)}
 .row.dragging{box-shadow:0 6px 18px rgba(0,0,0,.18);z-index:5;opacity:.95;background:var(--surface)}
 body.drag-on{cursor:grabbing;user-select:none}
-.row{display:grid;grid-template-columns:24px 22px minmax(0,1fr) 74px 54px 34px;gap:8px;align-items:center;
+.row{display:grid;grid-template-columns:24px 22px minmax(0,1fr) 70px 54px 28px 34px;gap:8px;align-items:center;
   background:var(--surface-2);border-radius:12px;padding:8px 10px;position:relative;overflow:hidden}
 .row .bar{position:absolute;left:0;bottom:0;height:3px;border-radius:0 3px 3px 0;transition:width .25s}
 .row.out{opacity:.5}
+.row.skipped>:not(.skip):not(.icon):not(.grip),.lrow.skipped>:not(.skip):not(.icon):not(.grip){opacity:.45}
+.row.skipped input[type=text],.lrow.skipped input{text-decoration:line-through}
+.skip{width:26px;height:34px;padding:0;border:0;background:transparent;display:grid;place-items:center}
+.skip::before{content:"";width:20px;height:20px;border-radius:6px;border:2px solid var(--ink-soft);background:var(--surface);color:var(--accent-ink);
+  font-size:14px;font-weight:700;line-height:17px;text-align:center;box-sizing:border-box}
+.skip[aria-checked=true]::before{content:"✓";background:var(--accent);border-color:var(--accent)}
+.skip:disabled{opacity:.4;cursor:not-allowed}
+.head-row{align-items:end}
+.head-row .sk,.lhead .sk{text-align:center;line-height:1.2;white-space:nowrap}
+.lhead{display:grid;grid-template-columns:24px 20px minmax(0,1fr) 28px 34px;gap:8px;align-items:end;padding:0 10px 6px;font-size:13px;color:var(--ink-soft)}
+.gskip{margin-top:12px}
+.gskip .chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.gskip .chip{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:6px 14px;font-size:14px}
+.gskip .chip[aria-pressed=true]{background:var(--surface-2);color:var(--ink-soft);text-decoration:line-through;border-style:dashed}
 .dot{width:18px;height:18px;border-radius:50%;border:2px solid rgba(0,0,0,.08);padding:0}
 .row input[type=text]{border:1px solid transparent;background:transparent;border-radius:8px;padding:6px 8px;min-width:0}
 .row input[type=text]:hover,.row input[type=text]:focus{border-color:var(--line);background:var(--surface)}
@@ -127,15 +141,19 @@ body.drag-on{cursor:grabbing;user-select:none}
 .icon{border:0;background:transparent;width:34px;height:34px;border-radius:8px;color:var(--ink-soft);font-size:18px;line-height:1}
 .icon:hover{background:var(--surface);color:var(--danger)}
 .icon.back:hover{color:var(--accent)}
-.head-row{display:grid;grid-template-columns:24px 22px minmax(0,1fr) 74px 54px 34px;gap:8px;padding:0 10px 6px;
+.head-row{display:grid;grid-template-columns:24px 22px minmax(0,1fr) 70px 54px 28px 34px;gap:8px;padding:0 10px 6px;
   font-size:13px;color:var(--ink-soft)}
 .head-row span:nth-child(4),.head-row span:nth-child(5){text-align:right}
 @media (max-width:480px){              /* 手機：縮窄權重、占比欄，讓選項名稱看得完整 */
-  .row,.head-row{grid-template-columns:20px 18px minmax(0,1fr) 52px 44px 28px;gap:5px}
+  .row,.head-row{grid-template-columns:18px 18px minmax(0,1fr) 44px 42px 26px 24px;gap:4px}
   .row{padding:8px 6px}.head-row{padding:0 6px 6px}
-  .row .grip{width:20px}.row .icon{width:28px}
+  .row .grip{width:18px}.row .icon{width:24px}
   .row input[type=text]{padding:6px 4px}
   .row input[type=number]{padding:6px 4px}
+}
+@media (max-width:350px){              /* 很窄的手機：不顯示占比，名稱才放得下 */
+  .row,.head-row{grid-template-columns:18px 18px minmax(0,1fr) 40px 26px 24px}
+  .row .pct,.head-row span:nth-child(5){display:none}
 }
 .actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
 .btn{border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:8px 14px;font-weight:500}
@@ -187,7 +205,10 @@ body.drag-on{cursor:grabbing;user-select:none}
 .lad-res{background:var(--surface-2);color:var(--ink-soft)}
 .lad-res.show{color:#2B3036}
 #ladSvg{display:block;width:100%;height:300px;color:var(--ink-soft);margin:4px 0}
-.lrow{display:grid;grid-template-columns:24px 20px minmax(0,1fr) 34px;gap:8px;align-items:center;
+.lad-tools{width:100%;display:flex;flex-direction:column;align-items:center;gap:10px}
+.lad-tools[hidden]{display:none}
+.lad-tools .actions{margin-top:0;justify-content:center}
+.lrow{display:grid;grid-template-columns:24px 20px minmax(0,1fr) 28px 34px;gap:8px;align-items:center;
   background:var(--surface-2);border-radius:12px;padding:8px 10px;position:relative}
 .lrow.dragging{box-shadow:0 6px 18px rgba(0,0,0,.18);z-index:5;opacity:.95;background:var(--surface)}
 .lrow .dot{cursor:default}
@@ -348,6 +369,13 @@ body.drag-on{cursor:grabbing;user-select:none}
       <div class="group-box" id="groupBox" hidden></div>
       <div class="split-box" id="splitBox" hidden></div>
       <button type="button" class="go" id="go">開始</button>
+      <div class="lad-tools" id="ladTools" hidden>
+        <div class="actions">
+          <button type="button" class="btn" id="lUndo">↶ 返回上一步</button>
+          <button type="button" class="btn" id="lRest">剩下的重新打散</button>
+        </div>
+        <label class="opts"><input type="checkbox" id="lNoSelf"> 不會抽到自己</label>
+      </div>
       <div class="result" id="result" aria-live="polite"><div class="meta">設定好選項和占比後，按「開始」</div></div>
       <label class="opts" id="optsRow"><input type="checkbox" id="removeAfter"> 抽中的項目自動移出，不再重複抽到</label>
     </section>
@@ -361,8 +389,8 @@ body.drag-on{cursor:grabbing;user-select:none}
         <label class="opts link-opt" id="linkRow"><input type="checkbox" id="linkEdit"> <span id="linkText"></span></label>
         <p class="share-info" id="shareInfo"></p>
       </div>
-      <p class="hint">「權重」數字越大，被抽中的機率越高。占比會自動換算成百分比。按住左邊的 ⠿ 上下拖曳，可以調整順序（轉盤上的排列也會跟著變）。</p>
-      <div class="head-row" aria-hidden="true"><span></span><span></span><span>選項</span><span>權重</span><span>占比</span><span></span></div>
+      <p class="hint">「權重」數字越大，被抽中的機率越高。占比會自動換算成百分比。按住左邊的 ⠿ 上下拖曳，可以調整順序（轉盤上的排列也會跟著變）。暫時用不到的，勾「這次不用」就不會放進遊戲，內容會留著，取消勾選就回來。</p>
+      <div class="head-row" aria-hidden="true"><span></span><span></span><span>選項</span><span>權重</span><span>占比</span><span class="sk">這次<br>不用</span><span></span></div>
       <ul class="list" id="list"></ul>
       <p class="warn" id="warn"></p>
       <div class="actions">
@@ -376,12 +404,15 @@ body.drag-on{cursor:grabbing;user-select:none}
     <section class="panel" id="panelLadder" aria-label="爬梯子設定" hidden>
       <h2>爬梯子設定</h2>
       <p class="hint">上排是「人」、下排是「結果」，兩排分開輸入，各最多 12 個。按住左邊的 ⠿ 上下拖曳可以調整順序（梯子上的位置也會跟著變）。按梯子上方的名字可以一個一個爬；按「全部揭曉」會依序全部爬完。下排的結果在爬到之前都會先蓋住。</p>
+      <p class="hint">交換禮物時，上排和下排填一樣的名字，再勾選「不會抽到自己」（下排寫「小明」或「小明的禮物」都認得）。抽錯了按「返回上一步」，只會退回最後爬的那一位；按「剩下的重新打散」，已經揭曉的不變，只把還沒爬的結果重新洗過。勾「這次不用」的人或結果不會放進梯子；開著「不會抽到自己」時，勾上排的人，下排同名的會一起勾。</p>
       <h3 class="sub">上排（人）</h3>
+      <div class="lhead" aria-hidden="true"><span></span><span></span><span>名字</span><span class="sk">這次<br>不用</span><span></span></div>
       <ul class="list" id="lpList"></ul>
       <div class="actions">
         <button type="button" class="btn primary" id="lpAdd">＋ 新增人</button>
       </div>
       <h3 class="sub">下排（結果）</h3>
+      <div class="lhead" aria-hidden="true"><span></span><span></span><span>結果</span><span class="sk">這次<br>不用</span><span></span></div>
       <ul class="list" id="lrList"></ul>
       <div class="actions">
         <button type="button" class="btn primary" id="lrAdd">＋ 新增結果</button>
@@ -398,6 +429,7 @@ body.drag-on{cursor:grabbing;user-select:none}
       <h2>分組名單</h2>
       <p class="hint">一行輸入一個名字（也可以用逗號、頓號隔開）。按「開始分組」會把大家隨機平均分成幾組，人數不能整除時，各組最多只差 1 人。</p>
       <textarea id="groupNames" aria-label="分組名單"></textarea>
+      <div class="gskip" id="groupSkip"></div>
       <div class="gopts">
         <label for="groupCount">要分成</label>
         <input type="number" id="groupCount" min="2" step="1" inputmode="numeric">
@@ -551,7 +583,7 @@ window.onerror = function(msg, src, line){
   function borrowers(x){ return ITEM_MODES.filter(m=>m!==x && state.src[m]===x); }
   const viewCache = {};                     // 只能看的借用畫面：複製對方的選項，另外記自己的「已抽出」
   function borrowView(m, x){
-    const src = state.lists[x], sig = src.map(i=>i.id+"|"+i.name+"|"+i.weight+"|"+i.color).join("\n");
+    const src = state.lists[x], sig = src.map(i=>i.id+"|"+i.name+"|"+i.weight+"|"+i.color+"|"+(i.skip?1:0)).join("\n");
     let c = viewCache[m];
     if(!c || c.src!==src || c.sig!==sig){
       const outs = new Set(state.borrowOut[m] || []);
@@ -594,27 +626,30 @@ window.onerror = function(msg, src, line){
   const $ = id => document.getElementById(id);
   const list=$("list"), warn=$("warn"), canvas=$("wheel"), ctx=canvas.getContext("2d");
 
-  function active(){ return state.items.filter(it=>!it.out && it.weight>0 && it.name.trim()!==""); }
+  function active(){ return state.items.filter(it=>!it.skip && !it.out && it.weight>0 && it.name.trim()!==""); }
   function total(){ return active().reduce((s,it)=>s+it.weight,0); }
   function fmtPct(p){ return (p>=10||p===0? p.toFixed(0): p.toFixed(1)) + "%"; }
 
   /* ---------- 清單 ---------- */
+  function pctText(it, pct){ return it.skip ? "不用" : it.out ? "已抽出" : fmtPct(pct); }
+  function skipBtn(on){ return `<button type="button" class="skip" role="checkbox" aria-checked="${on?"true":"false"}" title="這次不用" aria-label="這次不用"></button>`; }
   function renderList(){
     const t = total();
     list.innerHTML = "";
     list.classList.toggle("ro", isItemMode() && readOnly());
     state.items.forEach((it,idx)=>{
       const li = document.createElement("li");
-      li.className = "row" + (it.out ? " out" : "");
+      li.className = "row" + (it.out ? " out" : "") + (it.skip ? " skipped" : "");
       li.dataset.id = it.id;
-      const counted = !it.out && it.weight>0 && it.name.trim()!=="";
+      const counted = !it.skip && !it.out && it.weight>0 && it.name.trim()!=="";
       const pct = counted && t>0 ? it.weight/t*100 : 0;
       li.innerHTML = `
         <span class="grip" title="拖曳調整順序" aria-label="拖曳調整順序">⠿</span>
         <button type="button" class="dot" title="換顏色" aria-label="換顏色" style="background:${it.color}"></button>
         <input type="text" value="" aria-label="選項名稱" placeholder="輸入選項">
         <input type="number" min="0" step="1" inputmode="decimal" aria-label="權重">
-        <span class="pct">${it.out ? "已抽出" : fmtPct(pct)}</span>
+        <span class="pct">${pctText(it, pct)}</span>
+        ${skipBtn(it.skip)}
         ${it.out
           ? `<button type="button" class="icon back" title="放回" aria-label="放回">↺</button>`
           : `<button type="button" class="icon del" title="刪除" aria-label="刪除">✕</button>`}
@@ -628,6 +663,12 @@ window.onerror = function(msg, src, line){
       name.oninput = ()=>{ it.name = name.value; commit(false); };
       weight.oninput = ()=>{ const v=parseFloat(weight.value); it.weight = isFinite(v)&&v>0 ? v : 0; commit(false); };
       weight.onblur = ()=>{ weight.value = it.weight; };
+      const sk = li.querySelector(".skip"); sk.disabled = busy || ro;
+      sk.onclick = ()=>{
+        if(busy || ro) return;
+        it.skip = !it.skip; commit();
+        if(state.mode==="flip") deal();       // 翻牌：重新發牌，不用的那張才不會留在桌上
+      };
       const btn = li.querySelector(".icon");
       btn.onclick = ()=>{
         if(busy) return;
@@ -688,27 +729,30 @@ window.onerror = function(msg, src, line){
     const t = total();
     [...list.children].forEach((li,i)=>{
       const it = state.items[i]; if(!it) return;
-      const counted = !it.out && it.weight>0 && it.name.trim()!=="";
+      const counted = !it.skip && !it.out && it.weight>0 && it.name.trim()!=="";
       const pct = counted && t>0 ? it.weight/t*100 : 0;
-      li.querySelector(".pct").textContent = it.out ? "已抽出" : fmtPct(pct);
+      li.querySelector(".pct").textContent = pctText(it, pct);
       li.querySelector(".bar").style.width = pct + "%";
     });
     updateWarn();
   }
   function updateWarn(){
     const n = active().length;
-    warn.textContent = n===0 ? "目前沒有可以抽的選項：請輸入名稱，並把權重設成大於 0。" :
+    warn.textContent = n===0 ? "目前沒有可以抽的選項：請輸入名稱，並把權重設成大於 0；勾了「這次不用」的要先取消。" :
                        n===1 ? "只剩 1 個選項，抽了一定是它。" : "";
     // 爬梯子
-    const ln = ladRows().length, rn = state.ladder.results.length;
+    const ln = ladRows().length, rn = ladResults().length;
     $("lWarn").textContent = ln<2 ? "爬梯子至少要 2 個人，請在「上排」填上名字。" :
                              rn<ln ? `上排有 ${ln} 人，下排只有 ${rn} 個結果：少的位置會顯示「（空白）」。` :
                              rn>ln ? `下排有 ${rn} 個結果，比上排的 ${ln} 人多：排在第 ${ln+1} 個以後的結果不會用到。` : "";
+    if(ln>=2 && ladder && ladder.n===ln && ladConflict() && !ladArrange(false)) $("lWarn").textContent = LAD_STUCK() + "。";
+    $("lUndo").disabled = busy || !ladder || !ladder.order.length;
+    $("lRest").disabled = busy || !ladder || ladder.n<2 || ladTodo().length<2;
     $("lpAdd").disabled = busy || state.ladder.people.length >= LADDER_MAX;
     $("lrAdd").disabled = busy || state.ladder.results.length >= LADDER_MAX;
     // 分組
     const gn = groupNames().length, gk = state.group.count;
-    $("groupInfo").textContent = `目前名單共 ${gn} 人`;
+    $("groupInfo").textContent = `目前名單共 ${groupAll().length} 人` + (groupAll().length>gn ? `，這次分 ${gn} 人` : "");
     $("gWarn").textContent = gn<2 ? "分組至少要 2 個人。" :
                              !(gk>=2) ? "組數至少要 2 組。" :
                              gk>gn ? `只有 ${gn} 個人，最多只能分成 ${gn} 組。` : "";
@@ -926,9 +970,10 @@ window.onerror = function(msg, src, line){
   const SVGNS = "http://www.w3.org/2000/svg", LAD_H = 300, LAD_L = 10;
   let ladder = null;   // {n, rungs, rows, paths, done}
   function ladRows(){
-    return state.ladder.people.filter(p=>p.name.trim()!=="").slice(0, LADDER_MAX).map(p=>({p:p.name, color:p.color}));
+    return state.ladder.people.filter(p=>!p.skip && p.name.trim()!=="").slice(0, LADDER_MAX).map(p=>({p:p.name, color:p.color}));
   }
-  function ladRes(j){ const r = state.ladder.results[j]; return (r && r.name.trim()) || "（空白）"; }
+  function ladResults(){ return state.ladder.results.filter(r=>!r.skip); }   // 這次要用的結果
+  function ladRes(j){ const r = ladResults()[j]; return (r && r.name.trim()) || "（空白）"; }
   const ladX = c => (c+0.5)*100;
   const ladY = k => k<0 ? 0 : k>=LAD_L ? LAD_H : 24 + (k+0.5)*(LAD_H-48)/LAD_L;
   function buildLadder(){
@@ -952,11 +997,78 @@ window.onerror = function(msg, src, line){
       }
       pts.push([c,LAD_L]); return {pts, end:c};
     };
-    ladder = {n, rungs, rows, paths:rows.map((_,i)=>trace(i)), done:rows.map(()=>false)};
+    ladder = {n, rungs, rows, paths:rows.map((_,i)=>trace(i)), done:rows.map(()=>false), order:[], logs:[]};
+  }
+  // 不會抽到自己：下排寫「小明」或「小明的…」都算小明自己
+  const ladKey = s => String(s||"").normalize("NFKC").replace(/\s+/g,"").toLowerCase();
+  function isSelf(person, result){ const p = ladKey(person), r = ladKey(result); return !!p && (r===p || r.startsWith(p+"的")); }
+  const noSelf = () => state.ladder.noSelf !== false;
+  function ladTodo(){ const t = []; if(ladder) ladder.done.forEach((d,i)=>{ if(!d) t.push(i); }); return t; }
+  function ladConflict(){
+    return noSelf() && ladTodo().some(i=>{ const r = ladResults()[ladder.paths[i].end]; return !!r && isSelf(ladder.rows[i].p, r.name); });
+  }
+  // 幫還沒爬的人找一種新的結果排法；mustChange：一定要和現在不同。找不到就回傳 null
+  function ladArrange(mustChange){
+    const todo = ladTodo(), n = todo.length;
+    const act = ladResults(), items = todo.map(i=>act[ladder.paths[i].end] || {id:uid(), name:""});
+    const ok = (a,b) => !noSelf() || !isSelf(ladder.rows[todo[a]].p, items[b].name);
+    const idx = items.map((_,i)=>i);
+    for(let t=0;t<500;t++){
+      const p = shuffle(idx.slice());
+      if(p.every((b,a)=>ok(a,b)) && (!mustChange || p.some((b,a)=>items[b].name.trim()!==items[a].name.trim()))) return p.map(b=>items[b]);
+    }
+    if(mustChange) return null;
+    const owner = Array(n).fill(-1);          // 隨機試不到時，用配對的方式確認到底排不排得出來
+    const seek = (a, seen) => shuffle(idx.slice()).some(b=>{
+      if(!ok(a,b) || seen[b]) return false;
+      seen[b] = true;
+      if(owner[b]<0 || seek(owner[b], seen)){ owner[b] = a; return true; }
+      return false;
+    });
+    for(let a=0;a<n;a++) if(!seek(a, [])) return null;
+    const out = []; owner.forEach((a,b)=>{ out[a] = items[b]; }); return out;
+  }
+  function ladApply(arr){
+    const R = state.ladder.results;
+    for(let c=ladResults().length;c<ladder.n;c++) R.push({id:uid(), name:""});
+    const at = []; R.forEach((r,j)=>{ if(!r.skip) at.push(j); });     // 跳過「這次不用」的位置
+    ladTodo().forEach((i,k)=>{ R[at[ladder.paths[i].end]] = arr[k]; });
+    save(); renderLadderList("r");
+  }
+  // 確認還沒爬的人都不會抽到自己；排不出來回傳 false
+  function ladEnsure(){
+    if(!ladder || ladder.n<2 || !ladConflict()) return true;
+    const arr = ladArrange(false); if(!arr) return false;
+    ladApply(arr); return true;
+  }
+  function buildFair(){                       // 重畫梯子，盡量直接畫出沒有人抽到自己的
+    buildLadder();
+    for(let t=0;t<200 && ladder.n>=2 && ladConflict();t++) buildLadder();
+  }
+  const LAD_STUCK = () => ladder && ladder.order.length
+    ? "剩下的怎麼排都會有人抽到自己，請先按「返回上一步」"
+    : "這份名單怎麼排都會有人抽到自己，請檢查上排和下排的名字";
+  function ladShuffleRest(){
+    if(busy || !ladder || ladder.n<2) return;
+    const left = ladTodo().length;
+    if(left<2){ showResult(left ? "只剩 1 位，沒辦法打散" : "已經全部揭曉", "請先按「返回上一步」，再重新打散"); return; }
+    const arr = ladArrange(true);
+    if(!arr){ showResult("剩下的沒有別種排法", ladEnsure() ? "可以先按「返回上一步」，多退回幾位再打散" : LAD_STUCK()); updateWarn(); return; }
+    ladApply(arr); renderLadder(); updateWarn();
+    showResult(`剩下 ${left} 位已重新打散`, "已經揭曉的不變");
+  }
+  function ladUndo(){
+    if(busy || !ladder || !ladder.order.length) return;
+    const i = ladder.order.pop(), log = ladder.logs.pop();
+    ladder.done[i] = false;
+    state.history = state.history.filter(h=>h!==log); save(); renderHistory();
+    renderLadder(); updateWarn();
+    showResult(`已退回：${ladder.rows[i].p.trim()}`, "可以直接重爬，或先按「剩下的重新打散」換個結果");
   }
   function ladderSync(){
     const rows = ladRows();
-    if(!ladder || rows.length!==ladder.n) buildLadder(); else ladder.rows = rows;
+    if(!ladder || rows.length!==ladder.n) buildFair();
+    else { ladder.rows = rows; if(!ladder.order.length && ladConflict()) buildFair(); }
     renderLadder(); updateWarn();
   }
   function svgEl(tag, attrs){
@@ -1021,47 +1133,58 @@ window.onerror = function(msg, src, line){
     requestAnimationFrame(frame);
   }
   function runLadder(list){
+    if(!ladEnsure()){ showResult("還不能爬", LAD_STUCK()); return; }
     setBusy(true);
     const step = k=>{
       if(k>=list.length){ setBusy(false); renderLadder(); updateWarn(); return; }
       const i = list[k];
       animatePath(i, ()=>{
-        ladder.done[i] = true;
+        ladder.done[i] = true; ladder.order.push(i);
         const row = ladder.rows[i], end = ladder.paths[i].end, res = ladRes(end);
         const cell = $("ladBot").children[end];
         cell.className = "lad-res show"; cell.textContent = res; cell.style.background = row.color;
         const tb = $("ladTop").children[i]; tb.classList.add("done");
         showResult(`${row.p.trim()} → ${res}`, "爬梯子結果");
-        addHistory(`${row.p.trim()} → ${res}`);
+        addHistory(`${row.p.trim()} → ${res}`); ladder.logs.push(state.history[0]);
         setTimeout(()=>step(k+1), reduceMotion()?0:350);
       });
     };
     step(0);
   }
+  function ladRestart(){ buildFair(); ladEnsure(); renderLadder(); updateWarn(); }
   function ladderGo(){
     if(!ladder || ladder.n<2) return;
     const todo = []; ladder.done.forEach((d,i)=>{ if(!d) todo.push(i); });
-    if(!todo.length){ buildLadder(); renderLadder(); updateWarn(); return; }
+    if(!todo.length){ ladRestart(); return; }
     runLadder(todo);
   }
   // 上排（人）和下排（結果）各自一個清單，都可以拖曳排序
+  function ladSkip(r, isP){
+    if(busy) return;
+    if(ladder && ladder.order.length && ladTodo().length && !confirm("已經有人爬過了，更改「這次不用」會重畫梯子、全部重來。確定要改嗎？")) return;
+    r.skip = !r.skip;
+    if(isP && noSelf()) state.ladder.results.forEach(x=>{ if(isSelf(r.name, x.name)) x.skip = r.skip; });
+    save(); renderLadderPanel(); ladRestart();
+  }
   function renderLadderList(kind){
     const isP = kind==="p", ul = $(isP ? "lpList" : "lrList"), arr = isP ? state.ladder.people : state.ladder.results;
-    ul.innerHTML = "";
+    ul.innerHTML = ""; let no = 0;
     arr.forEach((r,idx)=>{
-      const li = document.createElement("li"); li.className = "lrow";
+      const li = document.createElement("li"); li.className = "lrow" + (r.skip ? " skipped" : "");
       li.innerHTML = `<span class="grip" title="拖曳調整順序" aria-label="拖曳調整順序">⠿</span>
-        ${isP ? `<span class="dot" aria-hidden="true" style="background:${r.color}"></span>` : `<span class="num" aria-hidden="true">${idx+1}</span>`}
+        ${isP ? `<span class="dot" aria-hidden="true" style="background:${r.color}"></span>` : `<span class="num" aria-hidden="true">${r.skip ? "－" : ++no}</span>`}
         <input type="text" placeholder="${isP ? "輸入名字" : "輸入結果"}" aria-label="${isP ? "上排第 "+(idx+1)+" 個人" : "下排第 "+(idx+1)+" 個結果"}">
+        ${skipBtn(r.skip)}
         <button type="button" class="icon del" title="刪除" aria-label="刪除">✕</button>`;
       const inp = li.querySelector("input");
       inp.value = r.name; inp.disabled = busy;
       inp.oninput = ()=>{ r.name = inp.value; save(); ladderSync(); };
-      const del = li.querySelector("button"); del.disabled = busy;
+      const sk = li.querySelector(".skip"); sk.disabled = busy; sk.onclick = ()=>ladSkip(r, isP);
+      const del = li.querySelector(".del"); del.disabled = busy;
       del.onclick = ()=>{ if(busy) return; arr.splice(idx,1); save(); renderLadderList(kind); ladderSync(); };
       li.querySelector(".grip").addEventListener("pointerdown", e=>startDrag(e, li, ul, arr, ()=>{
         save(); renderLadderList(kind);
-        if(isP) buildLadder();                 // 換了人的順序就重畫梯子
+        if(isP) buildFair();                   // 換了人的順序就重畫梯子
         ladderSync();
       }));
       ul.appendChild(li);
@@ -1082,16 +1205,42 @@ window.onerror = function(msg, src, line){
   };
   $("lrShuffle").onclick = ()=>{
     if(busy) return;
-    shuffle(state.ladder.results); save(); renderLadderList("r"); ladderSync();
+    if(ladder && ladder.order.length){ ladShuffleRest(); return; }   // 已經有人爬過：只打散剩下的
+    shuffle(state.ladder.results); ladEnsure(); save(); renderLadderList("r"); ladderSync();
   };
-  $("lRedraw").onclick = ()=>{ if(busy) return; buildLadder(); renderLadder(); updateWarn(); };
+  $("lUndo").onclick = ladUndo;
+  $("lRest").onclick = ladShuffleRest;
+  $("lNoSelf").checked = noSelf();
+  $("lNoSelf").onchange = e=>{
+    if(busy){ e.target.checked = noSelf(); return; }
+    state.ladder.noSelf = e.target.checked; save();
+    ladEnsure(); ladderSync();
+  };
+  $("lRedraw").onclick = ()=>{
+    if(busy) return;
+    if(ladder && ladder.order.length && ladTodo().length && !confirm("要整個重畫嗎？已經爬完的會全部重來。只想換剩下的，請按「剩下的重新打散」。")) return;
+    ladRestart();
+  };
   $("lReset").onclick = ()=>{
     if(busy || !confirm("要把爬梯子恢復成範例嗎？目前填的人和結果會被取代。")) return;
-    state.ladder = LADDER_SAMPLE(); save(); renderLadderPanel(); buildLadder(); renderLadder(); updateWarn();
+    const keep = noSelf();
+    state.ladder = LADDER_SAMPLE(); state.ladder.noSelf = keep; save(); renderLadderPanel(); buildFair(); renderLadder(); updateWarn();
   };
 
   /* ---------- 分組 ---------- */
-  function groupNames(){ return state.group.names.split(/\r?\n|,|，|、/).map(s=>s.trim()).filter(Boolean); }
+  function groupAll(){ return state.group.names.split(/\r?\n|,|，|、/).map(s=>s.trim()).filter(Boolean); }
+  function groupOff(){ return Array.isArray(state.group.skip) ? state.group.skip : []; }
+  function groupNames(){ const off = groupOff(); return groupAll().filter(n=>off.indexOf(n)<0); }
+  function renderGroupSkip(){                 // 點名字＝這次不用，名單不用刪
+    const box = $("groupSkip"), off = groupOff(), all = [...new Set(groupAll())];
+    box.innerHTML = all.length ? '<div class="share-q">這次不用的人（點一下劃掉，再點一下就回來）</div><div class="chips"></div>' : "";
+    all.forEach(n=>{
+      const b = document.createElement("button"), on = off.indexOf(n)>=0;
+      b.type = "button"; b.className = "chip"; b.textContent = n; b.disabled = busy; b.setAttribute("aria-pressed", String(on));
+      b.onclick = ()=>{ if(busy) return; state.group.skip = on ? off.filter(x=>x!==n) : off.concat(n); save(); renderGroupSkip(); updateWarn(); };
+      box.lastElementChild.appendChild(b);
+    });
+  }
   function shuffle(a){ for(let i=a.length-1;i>0;i--){ const j=Math.floor(rand()*(i+1)); const t=a[i]; a[i]=a[j]; a[j]=t; } return a; }
   function renderGroups(groups){
     const box = $("groupBox"); box.innerHTML = "";
@@ -1120,15 +1269,15 @@ window.onerror = function(msg, src, line){
     };
     tick();
   }
-  $("groupNames").value = state.group.names;
+  $("groupNames").value = state.group.names; renderGroupSkip();
   $("groupCount").value = state.group.count;
-  $("groupNames").oninput = e=>{ state.group.names = e.target.value; save(); updateWarn(); };
+  $("groupNames").oninput = e=>{ state.group.names = e.target.value; save(); renderGroupSkip(); updateWarn(); };
   $("groupCount").oninput = e=>{ const v = parseInt(e.target.value, 10); state.group.count = isFinite(v) ? v : 0; save(); updateWarn(); };
   $("groupCount").onblur = e=>{ if(!(state.group.count>=2)){ state.group.count = 2; e.target.value = 2; save(); updateWarn(); } };
   $("gReset").onclick = ()=>{
     if(busy || !confirm("要把分組名單恢復成範例嗎？目前的名單會被取代。")) return;
     state.group = {names:GROUP_SAMPLE, count:2, last:null};
-    $("groupNames").value = state.group.names; $("groupCount").value = 2;
+    $("groupNames").value = state.group.names; $("groupCount").value = 2; renderGroupSkip();
     save(); renderGroups(null); updateWarn();
   };
 
@@ -1737,7 +1886,7 @@ window.onerror = function(msg, src, line){
   }
   function setBusy(b){
     busy = b;
-    document.querySelectorAll(".row input, .actions button, .tabs button, #removeAfter, .lrow input, .lrow button, .lad-name, #groupNames, #groupCount, #shareOpts input, #linkEdit")
+    document.querySelectorAll(".row input, .row .skip, #groupSkip button, .actions button, .tabs button, #removeAfter, .lrow input, .lrow button, .lad-name, #groupNames, #groupCount, #shareOpts input, #linkEdit, #lNoSelf")
       .forEach(el=>el.disabled=b);
     updateWarn();
   }
@@ -1839,7 +1988,7 @@ window.onerror = function(msg, src, line){
     const item = isItemMode(), split = m==="split";
     $("panelItems").hidden = !item; $("panelLadder").hidden = m!=="ladder"; $("panelGroup").hidden = m!=="group";
     $("panelSplit").hidden = !split; $("panelHistory").hidden = split;
-    $("optsRow").hidden = !item;
+    $("optsRow").hidden = !item; $("ladTools").hidden = m!=="ladder";
     $("go").hidden = $("result").hidden = split;            // 分帳是即時計算，不需要「開始」按鈕
     $("go").textContent = {wheel:"開始轉", lots:"抽一支", flip:"重新洗牌", race:"開跑", ladder:"全部揭曉", group:"開始分組", split:""}[m];
     const hint = {wheel:"設定好選項和占比後，按「開始轉」", lots:"設定好選項和占比後，按「抽一支」",
