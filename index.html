@@ -2505,7 +2505,8 @@ window.onerror = function(msg, src, line){
       save(); if(!put(SY_JP, {s, x:Date.now()})){ say("這台裝置不讓網頁記住設定，沒辦法登入同步。"); return; }
       const q = {client_id:GID, redirect_uri:location.origin + "/wheel/", response_type:"token", scope:SY_SCOPE, include_granted_scopes:"false", state:s};
       if(me && me.m) q.login_hint = me.m; else q.prompt = "select_account";
-      say("正在前往 Google…"); location.assign("https://accounts.google.com/o/oauth2/v2/auth?" + new URLSearchParams(q));
+      if(navigator.onLine === false){ say("現在沒有網路，連上之後再按一次。"); return; }
+      say("正在前往 Google…"); setTimeout(()=>say("沒有跳到 Google 嗎？請把這個 App 完全關掉再打開，然後再按一次。"), 8000); location.assign("https://accounts.google.com/o/oauth2/v2/auth?" + new URLSearchParams(q));
     }
     // 從 Google 跳回來：先把網址裡的結果清掉，再確認真的是這台剛才送出的那一次（10 分鐘內）
     let back = null;
@@ -2563,7 +2564,7 @@ window.onerror = function(msg, src, line){
       }
       // 許可到期的提醒：只有真的可以按（Google 已載好）才出現，沒網路時不打擾
       const bar = !!me && !tok() && !ask && !barOff && gs === 2 && navigator.onLine !== false; $("syBar").hidden = !bar;
-      if(bar) $("syBarT").textContent = mark(local()) !== me.h ? "這台的修改還沒同步。" : "看看其他裝置有沒有新內容？";
+      if(bar) $("syBarT").textContent = $("syMsg").textContent || (mark(local()) !== me.h ? "這台的修改還沒同步。" : "看看其他裝置有沒有新內容？");
       const show = !!(ask && !later); if(show && $("syAsk").hidden){ describe($("syCloud"), ask.t); describe($("syLocal"), local()); }
       $("syAsk").hidden = !show; $("syUseCloud").disabled = !(ask && ask.t);
     }
