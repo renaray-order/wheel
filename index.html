@@ -459,7 +459,7 @@ button.dot:hover{box-shadow:0 0 0 3px var(--line)}
     <section class="panel" id="panelLadder" aria-label="爬梯子設定" hidden>
       <h2>爬梯子設定</h2>
       <p class="hint">上排是「人」、下排是「結果」，兩排分開輸入，各最多 12 個。按住左邊的 ⠿ 上下拖曳可以調整順序（梯子上的位置也會跟著變）。點顏色圓點會換下一色，按右鍵或長按可以打開顏色表直接選。按梯子上方的名字可以一個一個爬；按「全部揭曉」會依序全部爬完。下排的結果在爬到之前都會先蓋住。</p>
-      <p class="hint">交換禮物時，上排和下排填一樣的名字，再勾選「不會抽到自己」（下排寫「小明」或「小明的禮物」都認得）。抽錯了按「返回上一步」，只會退回最後爬的那一位；按「剩下的重新打散」，已經揭曉的不變，只把還沒爬的結果重新洗過。勾「這次不用」的人或結果不會放進梯子；開著「不會抽到自己」時，勾上排的人，下排同名的會一起勾。</p>
+      <p class="hint">交換禮物時，上排填好名字，在下排按「複製上排的名字」，再勾選「不會抽到自己」（下排寫「小明」或「小明的禮物」都認得）。抽錯了按「返回上一步」，只會退回最後爬的那一位；按「剩下的重新打散」，已經揭曉的不變，只把還沒爬的結果重新洗過。勾「這次不用」的人或結果不會放進梯子；開著「不會抽到自己」時，勾上排的人，下排同名的會一起勾。</p>
       <h3 class="sub">上排（人）</h3>
       <div class="lhead" aria-hidden="true"><span></span><span></span><span>名字</span><span class="sk">這次<br>不用</span><span></span></div>
       <ul class="list" id="lpList"></ul>
@@ -471,6 +471,7 @@ button.dot:hover{box-shadow:0 0 0 3px var(--line)}
       <ul class="list" id="lrList"></ul>
       <div class="actions">
         <button type="button" class="btn primary" id="lrAdd">＋ 新增結果</button>
+        <button type="button" class="btn" id="lrCopy">複製上排的名字</button>
         <button type="button" class="btn" id="lrShuffle">結果打亂順序</button>
       </div>
       <p class="warn" id="lWarn"></p>
@@ -908,6 +909,7 @@ window.onerror = function(msg, src, line){
     $("lRest").disabled = busy || !ladder || ladder.n<2 || ladTodo().length<2;
     $("lpAdd").disabled = busy || state.ladder.people.length >= LADDER_MAX;
     $("lrAdd").disabled = busy || state.ladder.results.length >= LADDER_MAX;
+    $("lrCopy").disabled = busy || !state.ladder.people.some(p=>p.name.trim());
     // 分組
     const gn = groupNames().length, gk = state.group.count;
     $("groupInfo").textContent = `目前名單共 ${groupAll().length} 人` + (groupAll().length>gn ? `，這次分 ${gn} 人` : "");
@@ -1381,6 +1383,15 @@ window.onerror = function(msg, src, line){
     if(busy || state.ladder.results.length>=LADDER_MAX) return;
     state.ladder.results.push({id:uid(), name:""}); save(); renderLadderList("r"); ladderSync();
     const ins = $("lrList").querySelectorAll("input"); ins[ins.length-1].focus();
+  };
+  // 下排換成和上排一樣的名字（交換禮物用），「這次不用」也一起帶過去
+  $("lrCopy").onclick = ()=>{
+    const from = state.ladder.people.filter(p=>p.name.trim());
+    if(busy || !from.length) return;
+    const again = !!(ladder && ladder.order.length), filled = state.ladder.results.some(r=>r.name.trim());
+    if((filled || again) && !confirm("要把下排換成和上排一樣的名字嗎？" + (filled ? "下排原本填的會被取代。" : "") + (again ? "已經爬完的會重來。" : ""))) return;
+    state.ladder.results = from.map(p=>Object.assign({id:uid(), name:p.name.trim()}, p.skip ? {skip:true} : {}));
+    save(); renderLadderList("r"); ladRestart();
   };
   $("lrShuffle").onclick = ()=>{
     if(busy) return;
