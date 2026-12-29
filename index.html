@@ -8,8 +8,9 @@
 // 主畫面圖示：讀出使用者選的那一款，網頁一打開就放進設定裡（加入主畫面時手機會來讀）
 window.APP_ICONS = [["pine","墨綠金邊"],["sakura","櫻粉"],["apricot","杏桃"],["sage","淺綠"],["sky","天霧藍"],["plum","梅子紫"],["celadon","青瓷綠"],["wheat","麥金"],
   ["mist","霧松綠"],["moblue","莫蘭迪藍"],["lilac","淡丁香"],["teal","黛青"],["berry","莓紅"],["lemon","嫩黃"],["coral","珊瑚橘"]];
-// 毛玻璃款：同樣 15 色，代號後面加 -glass
-APP_ICONS = APP_ICONS.concat(APP_ICONS.map(function(x){ return [x[0] + "-glass", x[0] === "pine" ? "墨綠" : x[1], "毛玻璃"]; }));
+// 毛玻璃（代號加 -glass）和素霧（加 -plain）：同樣 15 色
+APP_ICONS = [["", ""], ["-glass", "毛玻璃"], ["-plain", "素霧"]].reduce(function(all, g){
+  return all.concat(APP_ICONS.map(function(x){ return [x[0] + g[0], g[0] && x[0] === "pine" ? "墨綠" : x[1], g[1]]; })); }, []);
 window.APP_ICON = (function(){
   var k = null; try{ k = localStorage.getItem("wheel-lots-v1-icon"); }catch(e){}
   k = APP_ICONS.some(function(x){ return x[0] === k; }) ? k : "pine";
@@ -312,7 +313,6 @@ button.dot:hover{box-shadow:0 0 0 3px var(--line)}
 .move{margin-top:20px}
 .move textarea{box-sizing:border-box;width:100%;border:1px solid var(--line);border-radius:12px;background:var(--surface-2);padding:10px 12px;font-size:16px;resize:vertical;overflow-wrap:anywhere}
 .ic-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(76px,1fr));gap:12px 8px;margin:12px 0}
-.ic-h{margin:16px 0 0;font-weight:700;font-size:14px}
 .ic-grid button{border:0;background:none;padding:4px 0;font-size:13px;color:var(--ink-soft)}
 .ic-grid img{width:60px;height:60px;border-radius:14px;display:block;margin:0 auto 6px;box-shadow:0 0 0 1px var(--line)}
 .ic-grid button[aria-pressed=true]{color:var(--ink);font-weight:700}
@@ -544,8 +544,8 @@ button.dot:hover{box-shadow:0 0 0 3px var(--line)}
   <section class="panel move" id="iconPanel" aria-label="選主畫面圖示">
     <details class="split-detail" id="iconBox"><summary>選主畫面的圖示</summary>
       <div id="icGrid">
-        <p class="ic-h" id="icH1">原本款</p><div class="ic-grid" role="group" aria-labelledby="icH1"></div>
-        <p class="ic-h" id="icH2">毛玻璃</p><div class="ic-grid" role="group" aria-labelledby="icH2"></div>
+        <div class="txt-styles" id="icKinds" role="group" aria-label="圖示的樣子"></div>
+        <div class="ic-grid" role="group" aria-label="圖示的顏色"></div>
       </div>
       <p class="info" id="icMsg" aria-live="polite"></p>
     </details>
@@ -2309,16 +2309,26 @@ window.onerror = function(msg, src, line){
   $("icMsg").textContent = isApp
     ? `現在選的是「${icName(APP_ICON)}」。手機不能直接更換已經放在主畫面的圖示：請先用下面的「搬資料」複製資料，再用 Safari 打開這個網頁，選好圖示、重新加入主畫面。確認資料搬好之後，才刪掉舊的圖示。`
     : `現在選的是「${icName(APP_ICON)}」。iPhone 請用 Safari 按「分享」，再按「加入主畫面」，就會是這個圖示。`;
+  // 三組圖示一次只顯示一組，先顯示目前選的那一組
+  const icShow = kind => {
+    [...$("icKinds").children].forEach(b=>b.setAttribute("aria-pressed", String(b.dataset.kind===kind)));
+    $("icGrid").querySelectorAll("[data-icon]").forEach(b=>{ b.hidden = b.dataset.kind!==kind; });
+  };
+  ["", "毛玻璃", "素霧"].forEach(kind=>{
+    const b = document.createElement("button"); b.type = "button"; b.dataset.kind = kind; b.textContent = kind || "原本款"; b.onclick = ()=>icShow(kind);
+    $("icKinds").appendChild(b);
+  });
   APP_ICONS.forEach(([k,nm,kind])=>{
-    const b = document.createElement("button"); b.type = "button"; b.dataset.icon = k; b.setAttribute("aria-pressed", String(k===APP_ICON));
+    const b = document.createElement("button"); b.type = "button"; b.dataset.icon = k; b.dataset.kind = kind; b.setAttribute("aria-pressed", String(k===APP_ICON));
     b.innerHTML = `<img src="icons/${k}${kind ? "-s.jpg" : ".png"}" alt="" loading="lazy" width="60" height="60">${nm}`;
     b.onclick = ()=>{
       if(busy || k===APP_ICON) return;
       try{ localStorage.setItem(IC_KEY, k); sessionStorage.setItem(IC_OPEN, "1"); }catch(e){ $("icMsg").textContent = "這台裝置不讓網頁記住設定，沒辦法換圖示。"; return; }
       save(); location.reload();
     };
-    $("icGrid").querySelectorAll(".ic-grid")[kind ? 1 : 0].appendChild(b);
+    $("icGrid").querySelector(".ic-grid").appendChild(b);
   });
+  icShow(APP_ICONS.find(x=>x[0]===APP_ICON)[2]);
   try{ if(sessionStorage.getItem(IC_OPEN)){ sessionStorage.removeItem(IC_OPEN); $("iconBox").open = true; setTimeout(()=>$("iconBox").scrollIntoView({block:"start"}), 60); } }catch(e){}
 
   // 離線也能用：第一次開過之後，網頁會存一份在裝置裡
