@@ -2380,7 +2380,7 @@ window.onerror = function(msg, src, line){
      ME：u 帳號代號、m 信箱（續用時直接選對帳號）、h 上次同步時內容的指紋、p 最近一次送出的指紋
      TK：Google 給的短期許可（t）和到期時間（x）；到期後要由使用者按一下才能再拿 */
   const SY_SCOPE = "https://www.googleapis.com/auth/drive.appdata", SY_FILE = "wheel-data.json";
-  const SY_ME = KEY + "-me", SY_TK = KEY + "-tk", SY_BK = KEY + "-before-sync", SY_SAID = KEY + "-said", SY_MAX = 1000000;
+  const SY_ME = KEY + "-me", SY_TK = KEY + "-tk", SY_BK = KEY + "-before-sync", SY_SAID = KEY + "-said", SY_JP = KEY + "-jump", SY_MAX = 1000000;
   if(GID) (function(){
     let running = false, timer = 0, last = 0, ask = null, later = false, st = "", touched = 0, gs = 0, client = null, barOff = false;
     const UA = navigator.userAgent, INAPP = /\bLine\/|FBAN|FBAV|Instagram|; wv\)/.test(UA), INLINE = /\bLine\//.test(UA);
@@ -2498,13 +2498,30 @@ window.onerror = function(msg, src, line){
     }
 
     // 向 Google 要短期許可：一定要由使用者按按鈕才會跳出視窗
+    // 主畫面版的彈出視窗會被擋住或傳不回結果，所以改成整頁跳到 Google，再帶著結果跳回來
+    function jump(){
+      if(busy || running){ say("請等這一輪跑完，再按一次。"); return; }
+      const me = getMe(), s = Array.from(crypto.getRandomValues(new Uint8Array(16)), x=>x.toString(16).padStart(2,"0")).join("");
+      save(); if(!put(SY_JP, {s, x:Date.now()})){ say("這台裝置不讓網頁記住設定，沒辦法登入同步。"); return; }
+      const q = {client_id:GID, redirect_uri:location.origin + "/wheel/", response_type:"token", scope:SY_SCOPE, include_granted_scopes:"false", state:s};
+      if(me && me.m) q.login_hint = me.m; else q.prompt = "select_account";
+      say("正在前往 Google…"); location.assign("https://accounts.google.com/o/oauth2/v2/auth?" + new URLSearchParams(q));
+    }
+    // 從 Google 跳回來：先把網址裡的結果清掉，再確認真的是這台剛才送出的那一次（10 分鐘內）
+    let back = null;
+    if(/[#&](access_token|error)=/.test(location.hash)){
+      const q = new URLSearchParams(location.hash.slice(1)), j = read(SY_JP); history.replaceState(null, "", location.pathname + location.search); put(SY_JP);
+      back = j && j.s && (q.get("state") === j.s || (q.get("error") && !q.has("state"))) && Date.now() - j.x < 600000 ? {access_token:q.get("access_token"), expires_in:q.get("expires_in"), scope:q.get("scope"), error:q.get("error")} : {lost:1};
+    }
     function auth(){
+      if(isApp){ jump(); return; }
       if(gs !== 2){ gready(); say(gs === 3 ? "Google 登入載不出來，連上網路後請重新整理。" : "正在準備登入，請再按一次。"); return; }
       const me = getMe(); client.requestAccessToken(me && me.m ? {prompt:"", login_hint:me.m} : {prompt:"select_account"});
     }
     async function granted(r){
+      if(r && r.lost){ say("這次登入沒有接上，請再按一次。"); return; }
       if(!r || r.error || !r.access_token){ say(r && r.error === "access_denied" ? "沒有同意，所以沒有登入。" : "登入沒有成功，請再試一次。"); return; }
-      if(!google.accounts.oauth2.hasGrantedAllScopes(r, SY_SCOPE)){ say("要同意存放這個網頁自己的資料，才能同步。請再登入一次。"); return; }
+      if(r.scope && !r.scope.split(" ").includes(SY_SCOPE)){ say("要同意存放這個網頁自己的資料，才能同步。請再登入一次。"); return; }
       say("登入中…"); let w;
       try{ w = JSON.parse(await api("drive/v3/about?fields=user(permissionId,emailAddress)", {tk:r.access_token})).user; if(!w || !w.permissionId) throw 0; }catch(e){ say("沒有連上，請再登入一次。"); return; }
       const u = mark(String(w.permissionId)), me = getMe();
@@ -2514,7 +2531,8 @@ window.onerror = function(msg, src, line){
     }
     // Google 的登入程式：打開這一區、或已登入但許可到期時才載入；載入失敗不重複試，等恢復連線
     function gready(){
-      if(gs || INAPP) return; gs = 1;
+      if(gs || INAPP) return; if(isApp){ gs = 2; return; }      // 主畫面版用跳轉，不需要載入 Google 的程式
+      gs = 1;
       const s = document.createElement("script"); s.src = "https://accounts.google.com/gsi/client"; s.async = true;
       s.onload = ()=>{ client = google.accounts.oauth2.initTokenClient({client_id:GID, scope:SY_SCOPE, callback:granted,
         error_callback:x=>say(x && x.type === "popup_failed_to_open" ? "登入視窗打不開。請允許這個網頁跳出視窗，再按一次。" : "登入視窗關掉了，再按一次就可以。")}); gs = 2; draw(); };
@@ -2541,10 +2559,10 @@ window.onerror = function(msg, src, line){
       if(!me && INLINE && !$("syGb").firstChild){ const a = document.createElement("a"); a.className = "btn"; a.href = location.pathname + "?openExternalBrowser=1"; a.textContent = "用瀏覽器打開"; a.style.cssText = "display:inline-block;color:inherit;text-decoration:none"; $("syGb").appendChild(a); }
       if(!me && !INAPP && $("syBox").open){
         if(!$("syGb").firstChild){ const b = document.createElement("button"); b.type = "button"; b.className = "btn primary"; b.id = "syIn"; b.textContent = "使用 Google 帳號登入"; b.onclick = auth; $("syGb").appendChild(b); }
-        $("syIn").disabled = gs !== 2; gready();
+        gready(); $("syIn").disabled = gs !== 2;
       }
       // 許可到期的提醒：只有真的可以按（Google 已載好）才出現，沒網路時不打擾
-      const bar = !!me && !tok() && !ask && !barOff && gs === 2; $("syBar").hidden = !bar;
+      const bar = !!me && !tok() && !ask && !barOff && gs === 2 && navigator.onLine !== false; $("syBar").hidden = !bar;
       if(bar) $("syBarT").textContent = mark(local()) !== me.h ? "這台的修改還沒同步。" : "看看其他裝置有沒有新內容？";
       const show = !!(ask && !later); if(show && $("syAsk").hidden){ describe($("syCloud"), ask.t); describe($("syLocal"), local()); }
       $("syAsk").hidden = !show; $("syUseCloud").disabled = !(ask && ask.t);
@@ -2582,7 +2600,9 @@ window.onerror = function(msg, src, line){
     let stale = 0; addEventListener("storage", e=>{ if(e.key !== KEY || !getMe() || stale) return; const go = ()=>{ if(quiet()) location.reload(); else setTimeout(go, 1500); }; stale = setTimeout(go, 1500); });
     let said = ""; try{ said = sessionStorage.getItem(SY_SAID) || ""; sessionStorage.removeItem(SY_SAID); }catch(e){}
     if(/還原/.test(said)) { $("syBox").open = true; if(MOVE_ON) $("moveBox").open = true; }
-    say(said, getMe() ? "同步中" : ""); if(getMe()) push();
+    say(said, getMe() ? "同步中" : "");
+    if(back){ if(!getMe() || back.lost || back.error){ $("syBox").open = true; $("syPanel").scrollIntoView({block:"center"}); } if(getMe()) st = "還沒同步"; granted(back); }
+    else if(getMe()) push();
   })();
   // 離線也能用：第一次開過之後，網頁會存一份在裝置裡
   if("serviceWorker" in navigator && window.isSecureContext) navigator.serviceWorker.register("sw.js").catch(()=>{});
