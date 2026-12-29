@@ -1,0 +1,19 @@
+{
+    "id":  "/wheel/",
+    "name":  "抽籤分帳",
+    "short_name":  "抽籤分帳",
+    "description":  "轉盤、抽籤、翻牌、賽跑、爬梯子、分組、分帳",
+    "lang":  "zh-Hant",
+    "start_url":  "/wheel/",
+    "scope":  "/wheel/",
+    "display":  "standalone",
+    "background_color":  "#ECEFF1",
+    "theme_color":  "#ECEFF1",
+    "icons":  [
+                  {
+                      "type":  "image/png",
+                      "sizes":  "512x512",
+                      "src":  "moblue.png"
+                  }
+              ]
+}
