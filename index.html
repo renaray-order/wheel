@@ -320,6 +320,13 @@ button.dot:hover{box-shadow:0 0 0 3px var(--line)}
 .mv-step{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:10px 0}
 .mv-ask{display:flex;flex-wrap:wrap;align-items:center;gap:10px;background:var(--surface);border-radius:16px;box-shadow:var(--shadow);padding:12px 16px;margin-bottom:14px}
 .mv-ask span{flex:1 1 260px}
+.sy-bar{display:flex;align-items:center;gap:8px;background:var(--surface);border-radius:16px;box-shadow:var(--shadow);padding:8px 8px 8px 16px;margin-bottom:14px;font-size:15px}.sy-bar[hidden]{display:none}.sy-bar span{flex:1}
+.sy-ask{background:var(--surface);border:2px solid var(--accent);border-radius:16px;box-shadow:var(--shadow);padding:14px 16px;margin-bottom:14px}
+.sy-ask>b{font-size:17px}.sy-ask p{margin:4px 0 10px;font-size:14px;color:var(--ink-soft)}
+.sy-two{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;margin-bottom:10px}
+.sy-two>div{background:var(--surface-2);border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:6px}
+.sy-two ul{margin:0;padding-left:1.2em;font-size:14px;flex:1}.sy-two li{overflow-wrap:anywhere}
+#syPanel .info a{color:inherit}#syGb{min-height:44px;color-scheme:light;margin:12px 0}
 .txt-styles{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
 .txt-styles button{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:7px 18px}
 .txt-styles button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
@@ -405,7 +412,17 @@ button.dot:hover{box-shadow:0 0 0 3px var(--line)}
       <button type="button" data-mode="split" aria-pressed="false">分帳</button>
     </div>
   </header>
-  <div class="mv-ask" id="mvAsk" hidden><span>第一次從主畫面打開？可以把原本的名單搬過來。</span><button type="button" class="btn primary" id="mvGo">搬資料</button><button type="button" class="btn" id="mvNo">不用</button></div>
+  <div class="sy-bar" id="syBar" role="status" hidden><span id="syBarT"></span><button type="button" class="btn" id="syBarGo">同步</button><button type="button" class="icon" id="syBarX" title="這次先不用" aria-label="這次先不用">✕</button></div>
+  <section class="sy-ask" id="syAsk" aria-label="選擇要留哪一份" hidden>
+    <b>雲端和這台裝置的內容不一樣，要留哪一份？</b>
+    <p>沒選之前，兩邊都不會被改掉。</p>
+    <div class="sy-two">
+      <div><b>雲端的</b><ul id="syCloud"></ul><button type="button" class="btn primary" id="syUseCloud">用雲端的</button></div>
+      <div><b>這台的</b><ul id="syLocal"></ul><button type="button" class="btn primary" id="syUseLocal">用這台的</button></div>
+    </div>
+    <button type="button" class="btn" id="syLater">晚點再選</button>
+  </section>
+  <div class="mv-ask" id="mvAsk" hidden><span id="mvAskT">第一次從主畫面打開？可以把原本的名單搬過來。</span><button type="button" class="btn primary" id="mvGo">搬資料</button><button type="button" class="btn" id="mvNo">不用</button></div>
 
   <div class="grid">
     <section class="stage" aria-label="抽選區">
@@ -542,6 +559,15 @@ button.dot:hover{box-shadow:0 0 0 3px var(--line)}
     </section>
     </div>
   </div>
+  <section class="panel move" id="syPanel" aria-label="登入同步" hidden>
+    <details class="split-detail" id="syBox"><summary>登入同步<span id="sySum"></span></summary>
+      <p class="info" id="syTxt"></p>
+      <div id="syGb"></div>
+      <div class="mv-step" id="syBtns"><button type="button" class="btn" id="syNow">立刻同步</button><button type="button" class="btn" id="syOut">登出</button><button type="button" class="btn" id="syDel">刪除雲端資料</button></div>
+      <div id="syUndo"></div>
+      <p class="info"><span id="syMsg" aria-live="polite"></span> <a href="privacy.html">隱私說明</a></p>
+    </details>
+  </section>
   <section class="panel move" id="iconPanel" aria-label="選主畫面圖示">
     <details class="split-detail" id="iconBox"><summary>選主畫面的圖示</summary>
       <div id="icGrid">
@@ -557,7 +583,7 @@ button.dot:hover{box-shadow:0 0 0 3px var(--line)}
       <div class="mv-step"><b>一、在有資料的地方</b><button type="button" class="btn" id="mvCopy">複製我的資料</button></div>
       <div class="mv-step"><b>二、到要搬去的地方</b><button type="button" class="btn" id="mvPaste">貼上</button></div>
       <textarea id="mvText" rows="3" aria-label="資料內容" placeholder="長按這裡也可以貼上"></textarea>
-      <div class="mv-step"><button type="button" class="btn primary" id="mvApply">放進來</button><button type="button" class="btn" id="mvUndo" hidden>還原成搬之前的資料</button></div>
+      <div class="mv-step"><button type="button" class="btn primary" id="mvApply">放進來</button><button type="button" class="btn" id="mvUndo" hidden>還原成更換之前的資料</button></div>
       <p class="info" id="mvMsg" aria-live="polite"></p>
     </details>
   </section>
@@ -715,7 +741,7 @@ window.onerror = function(msg, src, line){
   if(!state.group || typeof state.group.names!=="string") state.group = {names:GROUP_SAMPLE, count:2, last:null};
   Object.values(state.lists).concat([state.ladder.people, state.split.people]).forEach(moveColors);
   Object.values(state.borrowColor).forEach(o=>{ if(o) Object.keys(o).forEach(k=>{ o[k] = nearColor(o[k]); }); });
-  let rotation = 0, busy = false;
+  let rotation = 0, busy = false, afterSave = null;        // afterSave：登入同步時，存檔後順便排上傳
   const reduceMotion = () => !!(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches);
   function isItemMode(){ return ITEM_MODES.indexOf(state.mode) >= 0; }
 
@@ -730,6 +756,7 @@ window.onerror = function(msg, src, line){
       if(c && borrowing(m) && !state.linked[m] && c.src===state.lists[state.src[m]]) state.borrowOut[m] = c.arr.filter(i=>i.out).map(i=>i.id);
     });
     try{ localStorage.setItem(KEY, JSON.stringify(state)); }catch(e){}
+    if(afterSave) afterSave();
   }
 
   const $ = id => document.getElementById(id);
@@ -2248,6 +2275,8 @@ window.onerror = function(msg, src, line){
 
   buildSticks(); renderList(); renderLadderPanel(); renderSplitPanel(); renderHistory(); setMode(state.mode||"wheel");
   if(document.fonts && document.fonts.ready) document.fonts.ready.then(drawWheel);
+  const GID = "612289075359-eapf71vrhkgl015r3dm7ag3slgd0kmds.apps.googleusercontent.com";                     // Google 登入編號：留空就沒有登入同步
+  const MOVE_ON = true;               // 有登入同步就不需要搬資料；登入還在試用時可以改成 true，兩種都留著
   /* ---------- 搬資料：整份內容變成一串文字，到另一邊貼上（主畫面版和 Safari 的資料是分開存的） ---------- */
   const MV_HEAD = "ZPDATA1:", MV_PREV = KEY + "-before-move", MV_ASK = KEY + "-ask-move";
   const mvSay = t => { $("mvMsg").textContent = t; };
@@ -2267,7 +2296,7 @@ window.onerror = function(msg, src, line){
     }
     if(typeof v === "string"){
       if(key === "color" && !/^#[0-9a-f]{6}$/i.test(v)) return PALETTE[0];
-      return key === "name" || key === "names" ? v.slice(0, 20000) : v.replace(/[<>"'&]/g, "").slice(0, 200);
+      return key === "name" || key === "names" || key === "last" ? v.slice(0, 20000) : v.replace(/[<>"'&]/g, "").slice(0, 200);
     }
     return v === null || typeof v === "number" || typeof v === "boolean" ? v : null;
   }
@@ -2304,7 +2333,7 @@ window.onerror = function(msg, src, line){
   };
   $("mvUndo").hidden = localStorageGet(MV_PREV) === null;
   $("mvUndo").onclick = ()=>{
-    if(busy || !confirm("要換回搬資料之前的內容嗎？")) return;
+    if(busy || !confirm("要換回更換之前的內容嗎？")) return;
     try{ localStorage.setItem(KEY, localStorageGet(MV_PREV)); localStorage.removeItem(MV_PREV); }catch(e){ return; }
     location.reload();
   };
@@ -2312,13 +2341,15 @@ window.onerror = function(msg, src, line){
   if(isApp && firstOpen) try{ localStorage.setItem(MV_ASK, "1"); }catch(e){}
   $("mvAsk").hidden = !(isApp && localStorageGet(MV_ASK));
   $("mvNo").onclick = mvDone;
-  $("mvGo").onclick = ()=>{ $("moveBox").open = true; $("moveBox").scrollIntoView({block:"center"}); };
+  $("movePanel").hidden = !MOVE_ON;
+  if(!MOVE_ON){ $("mvAskT").textContent = "第一次從主畫面打開？登入同一個 Google 帳號，就能帶回原本的名單。"; $("mvGo").textContent = "去登入"; $("syUndo").appendChild($("mvUndo")); }
+  $("mvGo").onclick = !MOVE_ON ? ()=>{ $("syBox").open = true; $("syBox").scrollIntoView({block:"center"}); } : ()=>{ $("moveBox").open = true; $("moveBox").scrollIntoView({block:"center"}); };
 
   /* ---------- 選主畫面圖示：選了就記住並重新整理，手機加入主畫面時讀到的就是這一款 ---------- */
   const IC_KEY = KEY + "-icon", IC_OPEN = "icon-open";
   const icName = k => { const x = APP_ICONS.find(x=>x[0]===k); return (x[2] ? x[2]+"・" : "") + x[1]; };
   $("icMsg").textContent = isApp
-    ? `現在選的是「${icName(APP_ICON)}」。手機不能直接更換已經放在主畫面的圖示：請先用下面的「搬資料」複製資料，再用 Safari 打開這個網頁，選好圖示、重新加入主畫面。確認資料搬好之後，才刪掉舊的圖示。`
+    ? `現在選的是「${icName(APP_ICON)}」。手機不能直接更換已經放在主畫面的圖示：${MOVE_ON ? "請先用下面的「搬資料」複製資料，再用 Safari 打開這個網頁，選好圖示、重新加入主畫面。確認資料搬好之後，才刪掉舊的圖示。" : "請先確認上面的「登入同步」是「已同步」，再用 Safari 打開這個網頁，選好圖示、重新加入主畫面，登入同一個帳號。確認名單都在，才刪掉舊的圖示。"}`
     : `現在選的是「${icName(APP_ICON)}」。iPhone 請用 Safari 按「分享」，再按「加入主畫面」，就會是這個圖示。`;
   // 三組圖示一次只顯示一組，先顯示目前選的那一組
   const icShow = kind => {
@@ -2342,6 +2373,217 @@ window.onerror = function(msg, src, line){
   icShow(APP_ICONS.find(x=>x[0]===APP_ICON)[2]);
   try{ if(sessionStorage.getItem(IC_OPEN)){ sessionStorage.removeItem(IC_OPEN); $("iconBox").open = true; setTimeout(()=>$("iconBox").scrollIntoView({block:"start"}), 60); } }catch(e){}
 
+  /* ---------- 登入同步：GID 留空時整個功能關閉，不顯示、也不連線 ----------
+     內容存在使用者自己的 Google 雲端硬碟「應用程式資料」隱藏資料夾，由瀏覽器直接存取，不經過網頁管理者。
+     上傳的是「名單、玩法設定、分帳」和圖示的選擇；收據照片不在 state 裡，不會上傳。
+     現在停在哪個玩法（mode）各裝置自己記，不同步，免得換個分頁就算改過。
+     ME：u 帳號代號、m 信箱（續用時直接選對帳號）、h 上次同步時內容的指紋、p 最近一次送出的指紋
+     TK：Google 給的短期許可（t）和到期時間（x）；到期後要由使用者按一下才能再拿 */
+  const SY_SCOPE = "https://www.googleapis.com/auth/drive.appdata", SY_FILE = "wheel-data.json";
+  const SY_ME = KEY + "-me", SY_TK = KEY + "-tk", SY_BK = KEY + "-before-sync", SY_SAID = KEY + "-said", SY_MAX = 1000000;
+  if(GID) (function(){
+    let running = false, timer = 0, last = 0, ask = null, later = false, st = "", touched = 0, gs = 0, client = null, barOff = false;
+    const UA = navigator.userAgent, INAPP = /\bLine\/|FBAN|FBAV|Instagram|; wv\)/.test(UA), INLINE = /\bLine\//.test(UA);
+    const read = k=>{ try{ return JSON.parse(localStorageGet(k)); }catch(e){ return null; } };
+    const put = (k, v)=>{ try{ if(v) localStorage.setItem(k, JSON.stringify(v)); else localStorage.removeItem(k); return true; }catch(e){ return false; } };
+    const getMe = ()=>{ const m = read(SY_ME); return m && typeof m.u === "string" ? m : null; }, putMe = m=>put(SY_ME, m);
+    const tok = ()=>{ const k = read(SY_TK); return k && typeof k.t === "string" && k.x > Date.now() ? k.t : ""; };
+    const hide = m=>String(m || "Google 帳號").replace(/^(.{1,2})[^@]*@/, "$1***@");
+    const say = (t, s)=>{ $("syMsg").textContent = t; if(s !== undefined) st = s; draw(); };
+    const sorted = v => Array.isArray(v) ? v.map(sorted) : v && typeof v === "object" ? Object.keys(v).sort().reduce((o,k)=>{ if(v[k] !== undefined) o[k] = sorted(v[k]); return o; }, {}) : v;
+    const pack = (s, icon)=>{ const o = mvClean(JSON.parse(JSON.stringify(s))); delete o.mode; return JSON.stringify(sorted({icon, state:o, v:1})); };
+    const iconNow = ()=>{ const k = localStorageGet(IC_KEY); return APP_ICONS.some(x=>x[0]===k) ? k : "pine"; };
+    function local(){                                   // 一律讀存檔的內容：同時開兩個分頁時，才不會把舊畫面送上去
+      if(localStorageGet(KEY) === null) save();
+      try{ return pack(JSON.parse(localStorageGet(KEY)), iconNow()); }catch(e){ return pack(state, iconNow()); }
+    }
+    function remote(t){                                 // 雲端的內容先檢查再用
+      try{
+        const o = JSON.parse(t), s = o && o.state;
+        if(!s || !s.lists || typeof s.lists !== "object" || Array.isArray(s.lists) || !Object.keys(s.lists).every(k=>s.lists[k] === null || Array.isArray(s.lists[k]))) return null;
+        return pack(s, APP_ICONS.some(x=>x[0]===o.icon) ? o.icon : "pine");
+      }catch(e){ return null; }
+    }
+    const mark = t=>{ let a = 0xdeadbeef, b = 0x41c6ce57; for(let i=0;i<t.length;i++){ const c = t.charCodeAt(i); a = Math.imul(a^c, 2654435761); b = Math.imul(b^c, 1597334677); } return (a>>>0).toString(36) + (b>>>0).toString(36) + t.length; };
+    // 呼叫 Google 雲端硬碟；失敗時丟出 key（許可到期）、full（空間滿了）或 server
+    async function api(path, o, keep){
+      o = o || {}; const c = new AbortController(), t = setTimeout(()=>c.abort(), 30000);
+      try{
+        const r = await fetch("https://www.googleapis.com/" + path, {method:o.method || "GET", body:o.body, cache:"no-store", keepalive:!!keep && (o.body || "").length < 20000, signal:c.signal,
+          headers:Object.assign({Authorization:"Bearer " + (o.tk || tok())}, o.body ? {"Content-Type":o.type || "application/json; charset=UTF-8"} : {})});
+        const x = await r.text(); if(r.ok) return x;
+        throw {code:r.status === 401 ? "key" : r.status === 403 && /storageQuotaExceeded/.test(x) ? "full" : "server"};
+      }finally{ clearTimeout(t); }
+    }
+    const files = async keep=>JSON.parse(await api("drive/v3/files?spaces=appDataFolder&orderBy=createdTime&fields=files(id)&q=" + encodeURIComponent(`name='${SY_FILE}'`), null, keep)).files || [];
+    const drop = id=>api("drive/v3/files/" + encodeURIComponent(id), {method:"DELETE"});
+    // 先讀雲端再決定要不要寫。known：這台認得的內容指紋，雲端是其中之一才可以直接換掉；seen：使用者選「用這台的」時看到的那一份
+    async function send(o, keep){
+      try{
+        let l = await files(keep);
+        if(!l.length){
+          if(!o.first) return {gone:1};
+          const b = "wheel" + uid().replace(/\W/g,"") + Date.now(), part = (type, x)=>`--${b}\r\nContent-Type: ${type}; charset=UTF-8\r\n\r\n${x}\r\n`;
+          const mine = JSON.parse(await api("upload/drive/v3/files?uploadType=multipart&fields=id", {method:"POST", type:"multipart/related; boundary=" + b, body:part("application/json", JSON.stringify({name:SY_FILE, parents:["appDataFolder"]})) + part("application/json", o.data) + `--${b}--`}, keep)).id;
+          l = await files(keep); if(!l.length || l[0].id === mine) return {ok:1, isNew:1};
+          await drop(mine);                              // 兩台同時第一次登入：都用先存的那一份
+        }
+        const id = encodeURIComponent(l[0].id), cur = await api("drive/v3/files/" + id + "?alt=media", null, keep);
+        if(cur === o.data) return {ok:1};
+        const t = remote(cur);
+        if(!(t && o.known.includes(mark(t))) && !(o.force && cur === o.seen)) return {conflict:1, data:cur};
+        await api("upload/drive/v3/files/" + id + "?uploadType=media&fields=id", {method:"PATCH", body:o.data}, keep);
+        return {ok:1};
+      }catch(x){ if(x && x.code) return {error:x.code}; throw x; }
+    }
+    const soon = ms=>{ clearTimeout(timer); timer = setTimeout(()=>push(), ms); };
+    const quiet = ()=>{ const a = document.activeElement;
+      return !busy && !rc && !rcBusy && !document.getElementById("imgOv") && !$("mvText").value && Date.now() - touched > 1500 && !(a && a.matches("textarea,select,input:not([type=checkbox]):not([type=radio]):not([type=file])")); };
+
+    // 換成雲端的內容：先留一份本機備份。auto＝這台沒有改過，只是跟上最新版
+    function apply(t, auto){
+      const me = getMe(); if(!me) return;
+      const o = JSON.parse(t); o.state.mode = state.mode;
+      const old = localStorageGet(KEY);
+      try{ localStorage.setItem(auto ? SY_BK : MV_PREV, old); localStorage.setItem(KEY, JSON.stringify(o.state)); localStorage.setItem(IC_KEY, o.icon); }
+      catch(e){ try{ localStorage.setItem(KEY, old); }catch(x){} say("這台裝置空間不足，放不進雲端的內容。", "沒有同步"); return; }
+      me.h = me.p = mark(t); putMe(me);
+      try{ sessionStorage.setItem(SY_SAID, auto ? "已經換成最新的內容。" : "已換成雲端的內容。想換回來，可以按「還原成更換之前的資料」。"); }catch(e){}
+      location.reload();
+    }
+    function follow(t){                            // 等沒有在轉、沒有在打字時才換
+      const me = getMe(); if(!me) return;
+      if(mark(local()) !== me.h){ soon(0); return; }   // 等的時候這台又改了：重新比對，不直接蓋掉
+      if(quiet()) apply(t, true); else { say("雲端有新的內容，等這邊停下來就會換上。", "等待更新"); clearTimeout(timer); timer = setTimeout(()=>follow(t), 1500); }
+    }
+
+    const pause = ()=>{ gready(); const me = getMe(); say("", me && mark(local()) !== me.h ? "還沒同步" : "按一下就會同步"); };
+    async function push(o){                              // o.who：剛登入的帳號（這台還沒跟它同步過）
+      o = o || {};
+      let me = getMe(); if(!me && !o.who) return false;
+      if(running){ soon(1500); return false; }
+      if(ask && !o.force && !o.who) return false;       // 還在等使用者選，先不送
+      if(!tok()){ pause(); return false; }
+      const data = local(), h = mark(data);
+      if(data.length > SY_MAX){ say("內容太多，沒辦法同步。請刪掉一些分帳或名單；這台裝置上的都還在。", "沒有同步"); return false; }
+      running = true; st = "同步中"; draw();
+      let ok = false;
+      if(o.who){ me = {u:o.who.u, m:o.who.m, h:"", p:""}; ask = null; }
+      const known = [me.h, me.p].filter(Boolean);
+      try{
+        if(!o.who){ me.p = h; putMe(me); }
+        const r = await send({data, known, first:!!o.who, force:o.force, seen:o.seen}, o.keep);
+        const cur = getMe();
+        if(!o.who){ if(!cur || cur.u !== me.u){ running = false; draw(); return false; } me = cur; }   // 送出後使用者已登出或換了帳號
+        if(r.gone){ putMe(null); put(SY_TK); ask = null; say("雲端那一份已經刪除，所以先登出。這台裝置上的都還在。", "已登出"); }
+        else if(r.conflict){
+          if(!putMe(me)) throw 0;
+          const t = remote(r.data), rh = t && mark(t), lh = mark(local());
+          if(rh && rh === lh){ me.h = me.p = rh; putMe(me); ask = null; ok = true; }                // 內容其實一樣
+          else if(rh && me.h && me.h === lh){ running = false; last = Date.now(); follow(t); return true; }  // 這台沒改過：跟上雲端
+          else { ask = {t, raw:r.data}; later = false; $("syAsk").hidden = true; say("", "要選一份"); }
+        }
+        else if(r.ok){
+          me.h = me.p = h;
+          if(!putMe(me)){ say("這台裝置不讓網頁記住設定，沒辦法登入同步。", ""); running = false; return false; }
+          ok = true; ask = null;
+          mvDone(); if(o.who) say(r.isNew ? "第一次登入，已經把這台的內容存到你的 Google 雲端。" : "登入好了，內容是最新的。");
+          else if(/還沒存到/.test($("syMsg").textContent)) say("");
+          if(mark(local()) !== h) soon(1500);
+        }
+        else if(r.error === "key"){ put(SY_TK); running = false; if(o.who) say("Google 沒有確認這次登入，請再試一次。", ""); else pause(); return false; }
+        else { say(r.error === "full" ? "你的 Google 雲端空間滿了，還沒存到雲端。這台裝置上的都還在。" : o.who ? "沒有連上，請再登入一次。" : "還沒存到雲端，等一下會再試。", o.who ? "" : "還沒存到雲端"); if(r.error === "server" && !o.who) soon(30000); }
+      }catch(e){ say(o.who ? "沒有連上，請再登入一次。" : "還沒存到雲端，連上網路後會再試。", o.who ? "" : "還沒存到雲端"); }
+      running = false; last = Date.now(); if(ok) st = "已同步"; draw(); return ok;
+    }
+
+    // 向 Google 要短期許可：一定要由使用者按按鈕才會跳出視窗
+    function auth(){
+      if(gs !== 2){ gready(); say(gs === 3 ? "Google 登入載不出來，連上網路後請重新整理。" : "正在準備登入，請再按一次。"); return; }
+      const me = getMe(); client.requestAccessToken(me && me.m ? {prompt:"", login_hint:me.m} : {prompt:"select_account"});
+    }
+    async function granted(r){
+      if(!r || r.error || !r.access_token){ say(r && r.error === "access_denied" ? "沒有同意，所以沒有登入。" : "登入沒有成功，請再試一次。"); return; }
+      if(!google.accounts.oauth2.hasGrantedAllScopes(r, SY_SCOPE)){ say("要同意存放這個網頁自己的資料，才能同步。請再登入一次。"); return; }
+      say("登入中…"); let w;
+      try{ w = JSON.parse(await api("drive/v3/about?fields=user(permissionId,emailAddress)", {tk:r.access_token})).user; if(!w || !w.permissionId) throw 0; }catch(e){ say("沒有連上，請再登入一次。"); return; }
+      const u = mark(String(w.permissionId)), me = getMe();
+      if(!put(SY_TK, {t:r.access_token, x:Date.now() + Math.max(0, (Number(r.expires_in) || 0) - 60) * 1000})){ say("這台裝置不讓網頁記住設定，沒辦法登入同步。"); return; }
+      if(me && me.u === u){ say(""); if(ask){ later = false; draw(); } push(); }
+      else push({who:{u, m:w.emailAddress || ""}});
+    }
+    // Google 的登入程式：打開這一區、或已登入但許可到期時才載入；載入失敗不重複試，等恢復連線
+    function gready(){
+      if(gs || INAPP) return; gs = 1;
+      const s = document.createElement("script"); s.src = "https://accounts.google.com/gsi/client"; s.async = true;
+      s.onload = ()=>{ client = google.accounts.oauth2.initTokenClient({client_id:GID, scope:SY_SCOPE, callback:granted,
+        error_callback:x=>say(x && x.type === "popup_failed_to_open" ? "登入視窗打不開。請允許這個網頁跳出視窗，再按一次。" : "登入視窗關掉了，再按一次就可以。")}); gs = 2; draw(); };
+      s.onerror = ()=>{ gs = 3; if(!getMe()) say("Google 登入載不出來，連上網路後請重新整理。"); };
+      document.head.appendChild(s);
+    }
+    function describe(ul, t){
+      ul.textContent = "";
+      const add = x=>{ const li = document.createElement("li"); li.textContent = x; ul.appendChild(li); };
+      if(!t){ add("內容讀不出來"); return; }
+      const s = JSON.parse(t).state, few = a=>{ const n = a.map(x=>String(x && x.name || "").trim()).filter(Boolean); return n.slice(0,3).join("、") + (n.length > 3 ? "…" : ""); };
+      ITEM_MODES.forEach(m=>{ const l = (s.lists || {})[m]; if(l && l.length && (!s.src || s.src[m] === m)) add(`${MODE_NAME[m]} ${l.length} 項：${few(l)}`); });
+      const sp = s.split || {}, it = Array.isArray(sp.items) ? sp.items : [], pe = Array.isArray(sp.people) ? sp.people : [];
+      if(pe.length || it.length) add(`分帳 ${pe.length} 人、${it.length} 筆，共 ${money(it.reduce((a,x)=>a + num(x && x.amount), 0))}：${few(pe)}`);
+      if(s.ladder && Array.isArray(s.ladder.people)) add(`爬梯子 ${s.ladder.people.length} 人：${few(s.ladder.people)}`);
+      if(s.group && typeof s.group.names === "string"){ const g = s.group.names.split("\n").filter(x=>x.trim()).map(name=>({name})); add(`分組 ${g.length} 人：${few(g)}`); }
+      add(`抽選紀錄 ${(s.history || []).length} 筆`);
+    }
+    function draw(){
+      const me = getMe();
+      $("sySum").textContent = st ? "｜" + st : "";
+      $("syTxt").textContent = me ? (tok() ? `已登入 ${hide(me.m)}，各裝置會自動同步。` : `已登入 ${hide(me.m)}。Google 的同步許可到期了，按「立刻同步」就會繼續。`) : INAPP ? "想登入同步，請用 Safari 或 Chrome 打開這個網頁。" : "不登入也能照常使用，資料只留在這台裝置。登入後，電腦、手機、平板會看到同一份名單和分帳。內容存在你自己的 Google 雲端，別人看不到；收據照片不會上傳。";
+      $("syBtns").hidden = !me; $("syGb").hidden = !!me || (INAPP && !INLINE);
+      if(!me && INLINE && !$("syGb").firstChild){ const a = document.createElement("a"); a.className = "btn"; a.href = location.pathname + "?openExternalBrowser=1"; a.textContent = "用瀏覽器打開"; a.style.cssText = "display:inline-block;color:inherit;text-decoration:none"; $("syGb").appendChild(a); }
+      if(!me && !INAPP && $("syBox").open){
+        if(!$("syGb").firstChild){ const b = document.createElement("button"); b.type = "button"; b.className = "btn primary"; b.id = "syIn"; b.textContent = "使用 Google 帳號登入"; b.onclick = auth; $("syGb").appendChild(b); }
+        $("syIn").disabled = gs !== 2; gready();
+      }
+      // 許可到期的提醒：只有真的可以按（Google 已載好）才出現，沒網路時不打擾
+      const bar = !!me && !tok() && !ask && !barOff && gs === 2; $("syBar").hidden = !bar;
+      if(bar) $("syBarT").textContent = mark(local()) !== me.h ? "這台的修改還沒同步。" : "看看其他裝置有沒有新內容？";
+      const show = !!(ask && !later); if(show && $("syAsk").hidden){ describe($("syCloud"), ask.t); describe($("syLocal"), local()); }
+      $("syAsk").hidden = !show; $("syUseCloud").disabled = !(ask && ask.t);
+    }
+
+    $("syPanel").hidden = false;
+    $("syBox").addEventListener("toggle", draw);
+    $("syUseCloud").onclick = ()=>{ if(busy || running){ return; } apply(ask.t, false); };
+    $("syUseLocal").onclick = ()=>{ if(running) return; if(!tok()){ auth(); return; } push({force:1, seen:ask.raw}).then(ok=>{ if(ok) say("已經用這台的內容更新雲端。"); }); };
+    $("syLater").onclick = ()=>{ later = true; say("還沒選要留哪一份，先暫停同步。按「立刻同步」就可以選。"); };
+    $("syNow").onclick = ()=>{ if(ask){ later = false; draw(); $("syAsk").scrollIntoView({block:"center"}); return; } if(!tok()){ auth(); return; } say(""); push().then(ok=>{ if(ok) say("已經是最新的。"); }); };
+    $("syBarGo").onclick = auth; $("syBarX").onclick = ()=>{ barOff = true; draw(); };
+    $("syOut").onclick = async()=>{
+      if(running) return; let ok = true; const me = getMe(); if(me && !ask && mark(local()) !== me.h) ok = await push();
+      if(ask && !later){ say("請先選要留哪一份，再登出。"); return; }
+      if(!ok && !confirm("最後的修改還沒存到雲端，要直接登出嗎？這台裝置上的都還在。")) return;
+      clearTimeout(timer); putMe(null); put(SY_TK); ask = null; say("已登出。這台裝置上的都還在，雲端那一份也還在。", "");
+    };
+    $("syDel").onclick = async()=>{
+      if(running) return; if(!tok()){ say("請先按「立刻同步」，再刪除。"); return; }
+      if(!confirm("要刪除雲端那一份嗎？刪掉就救不回來；這台裝置上的還在。其他裝置會登出。")) return;
+      running = true; clearTimeout(timer); let ok = false;
+      try{ for(const x of await files()) await drop(x.id); ok = true; }catch(e){}
+      running = false; if(ok){ ask = null; putMe(null); put(SY_TK); say("雲端那一份已經刪除，這台裝置上的還在。", ""); } else say("沒有刪成功，請再試一次。");
+    };
+    afterSave = ()=>{ const me = getMe(); if(me && !ask) soon(2000); };
+    ["pointerdown","keydown"].forEach(n=>document.addEventListener(n, ()=>{ touched = Date.now(); }, true));
+    document.addEventListener("visibilitychange", ()=>{
+      const me = getMe(); if(!me || ask) return;
+      if(document.hidden){ if(mark(local()) !== me.h) push({keep:1}); } else if(Date.now() - last > 15000 || mark(local()) !== me.h) push();
+    });
+    addEventListener("online", ()=>{ if(gs === 3){ gs = 0; say(""); } if(getMe()) push(); });
+    addEventListener("storage", e=>{ if(e.key === SY_TK || e.key === SY_ME) draw(); });
+    // 同一台裝置另一個分頁改了內容：這一頁停下來時重新讀，避免舊畫面把新內容蓋掉
+    let stale = 0; addEventListener("storage", e=>{ if(e.key !== KEY || !getMe() || stale) return; const go = ()=>{ if(quiet()) location.reload(); else setTimeout(go, 1500); }; stale = setTimeout(go, 1500); });
+    let said = ""; try{ said = sessionStorage.getItem(SY_SAID) || ""; sessionStorage.removeItem(SY_SAID); }catch(e){}
+    if(/還原/.test(said)) { $("syBox").open = true; if(MOVE_ON) $("moveBox").open = true; }
+    say(said, getMe() ? "同步中" : ""); if(getMe()) push();
+  })();
   // 離線也能用：第一次開過之後，網頁會存一份在裝置裡
   if("serviceWorker" in navigator && window.isSecureContext) navigator.serviceWorker.register("sw.js").catch(()=>{});
 })();

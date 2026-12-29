@@ -8,7 +8,8 @@ self.addEventListener("activate", e => e.waitUntil(
 self.addEventListener("fetch", e => {
   const r = e.request, u = new URL(r.url);
   if (r.method !== "GET" || u.origin !== location.origin) return;      // 收據辨識等外部連線照原本的方式走
-  const page = r.mode === "navigate", key = page ? new URL("./", self.registration.scope).href : u.origin + u.pathname;
+  const home = new URL("./", self.registration.scope), page = r.mode === "navigate" && (u.pathname === home.pathname || u.pathname === home.pathname + "index.html");   // 隱私說明等其他頁面各存各的，不可以蓋掉主頁
+  const key = page ? home.href : u.origin + u.pathname;
   const saved = () => caches.open(CACHE).then(c => c.match(key));
   const net = fetch(r.url, {cache: "no-cache"}).then(async res => {
     if (res.ok) { const copy = res.clone(); await (await caches.open(CACHE)).put(key, copy); }
