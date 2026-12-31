@@ -2276,7 +2276,7 @@ window.onerror = function(msg, src, line){
   buildSticks(); renderList(); renderLadderPanel(); renderSplitPanel(); renderHistory(); setMode(state.mode||"wheel");
   if(document.fonts && document.fonts.ready) document.fonts.ready.then(drawWheel);
   const GID = "612289075359-eapf71vrhkgl015r3dm7ag3slgd0kmds.apps.googleusercontent.com";                     // Google 登入編號：留空就沒有登入同步
-  const MOVE_ON = true;               // 有登入同步就不需要搬資料；登入還在試用時可以改成 true，兩種都留著
+  const MOVE_ON = !GID;               // 有登入同步就不需要搬資料；登入還在試用時可以改成 true，兩種都留著
   /* ---------- 搬資料：整份內容變成一串文字，到另一邊貼上（主畫面版和 Safari 的資料是分開存的） ---------- */
   const MV_HEAD = "ZPDATA1:", MV_PREV = KEY + "-before-move", MV_ASK = KEY + "-ask-move";
   const mvSay = t => { $("mvMsg").textContent = t; };
